@@ -5,3 +5,5 @@
 - [x] Setup main merge pipeline with release-please with builds. Support macos arm, windows zip and installer, linux ubuntu deb and appimage.
 - [x] Add check for updates option to check for new releases on github, when found, give the user option to open the release page with latest version.
 - [x] Initial setup wizard should also be invokable from a menu (idk which one, maybe help?, suggest something).
+- [x] Move the releases process description from README.md to docs/Releases.md and link it from AGENTS.md
+- [ ] Edit mode should be implied, we don't need an edit button.

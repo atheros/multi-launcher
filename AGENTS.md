@@ -5,5 +5,6 @@
 - Keep core workflows local and independent of cloud services, accounts, and proprietary integrations.
 - Prefer system tools and the user's existing configuration.
 - Keep the native desktop app lightweight. Leave full IDE features to dedicated editors.
+- Follow [the release process](docs/Releases.md) when changing packaging or publishing a version.
 
 Store everything you generate during design, including drafts, mockups, and prototypes, in `tmp/` at the repository root. Create it as needed.

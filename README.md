@@ -59,13 +59,11 @@ Replace `example.org` with your SSH host or alias. For persistent sessions, inst
 
 For personal overrides, add `.multi-launcher.local.json` to the project's `.gitignore` before creating it. Local fields override shared fields with the same profile ID. Keep secrets out of both files and command arguments. Use your OpenSSH configuration for authentication. Review the command and directory before approving a profile.
 
-## Releases
+## Checking for updates
 
 Use **Help → Check for Updates** to check the latest public GitHub release. This runs the system `curl` on demand. If a newer version is available, choose **Open release page** to review and download it in your browser. The app does not check automatically or install updates.
 
-Pushes to `main` test and package the app for Apple Silicon, Windows x64 (portable ZIP and per-user installer) and Ubuntu 24.04 x64 (deb and AppImage). Run **Build and release** manually to test packaging without publishing. For AppImage, make the downloaded file executable and use a desktop with Vulkan, Fontconfig, Wayland and XKB runtime libraries.
-
-After successful builds, release-please uses conventional commits to maintain a version and changelog PR. Enable **Allow GitHub Actions to create and approve pull requests** in the repository's Actions settings. Merge that PR when ready to publish the version and attach all five downloads. The Windows builds are unsigned and the Mac bundle is ad hoc signed.
+The [release page](https://github.com/atheros/multi-launcher/releases) lists available downloads. Windows builds are unsigned and the Mac bundle is ad hoc signed. For AppImage, make the downloaded file executable and use a desktop with Vulkan, Fontconfig, Wayland and XKB runtime libraries.
 
 ## License
 
