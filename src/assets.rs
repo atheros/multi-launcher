@@ -12,7 +12,6 @@ gpui_kit_assets::icon_assets!(
         FileCode,
         FileDiff,
         GitMerge,
-        Pencil,
         Save,
         Columns2,
         Rows2
@@ -56,7 +55,6 @@ mod tests {
             "file-code",
             "file-diff",
             "git-merge",
-            "pencil",
             "save",
             "columns-2",
             "rows-2",

@@ -33,7 +33,7 @@ Reopen **Help → Setup Wizard** to revisit the walkthrough or update your langu
 
 ## Files and Git
 
-**Files** lists tracked and non-ignored untracked files across the repository. Select a UTF-8 file up to 2 MiB and choose **Edit**. Autosave runs after one idle second unless disabled in Settings. If another tool changes the file, autosave pauses. Use **Review** to compare versions, **Merge** to resolve conflicts, then **Apply** and **Save**.
+**Files** lists tracked and non-ignored untracked files across the repository. Select a UTF-8 file up to 2 MiB and type directly in the editor. Autosave runs after one idle second unless disabled in Settings. If another tool changes the file, autosave pauses. Use **Review** to compare versions, **Merge** to reconcile your draft with the file on disk, then **Apply** and **Save**. Resolve Git conflicts separately in your editor or terminal.
 
 **Changes** shows unified or side-by-side diffs. Checking a file or group stages it immediately. A dash means some changes are staged. **Commit** records all staged changes in the repository, including changes in sibling packages. **Commit and push** sends all outgoing commits on the branch. If the push fails, the commit stays local.
 

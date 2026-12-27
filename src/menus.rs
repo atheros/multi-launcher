@@ -198,7 +198,7 @@ struct Snapshot {
     project: bool,
     favorite: bool,
     github: bool,
-    editing: bool,
+    file_open: bool,
     script: bool,
     live: bool,
     console: bool,
@@ -263,7 +263,7 @@ impl Snapshot {
             MenuItem::action(tr("Manage Project Folders…"), Folders),
             sep(),
             item(tr("Rescan Projects"), Scan, !self.scanning),
-            item(tr("Save File"), SaveFile, self.editing),
+            item(tr("Save File"), SaveFile, self.file_open),
             sep(),
         ];
         if mac {
@@ -446,11 +446,10 @@ impl Launcher {
                 .as_ref()
                 .is_some_and(|p| self.workspace.active.contains(p)),
             github: repo.is_some_and(|r| self.github.contains_key(r)),
-            editing: self.explorer.mode == Mode::Files
+            file_open: self.explorer.mode == Mode::Files
                 && self
                     .file_path()
-                    .and_then(|path| self.explorer.documents.get(&path))
-                    .is_some_and(|doc| doc.editing)
+                    .is_some_and(|path| self.explorer.documents.contains_key(&path))
                 && !repo
                     .and_then(|r| self.repositories.get(r))
                     .is_some_and(|r| r.show),
@@ -815,11 +814,34 @@ mod tests {
             project: true,
             favorite: false,
             github: false,
-            editing: false,
+            file_open: false,
             script: true,
             live: false,
             console: false,
             running: vec![],
+        }
+    }
+
+    #[test]
+    fn save_is_available_as_soon_as_a_file_is_open() {
+        let mut state = idle_snapshot();
+        for open in [false, true] {
+            state.file_open = open;
+            let file = state
+                .build()
+                .into_iter()
+                .find(|m| m.name == "File")
+                .unwrap();
+            let save = file
+                .items
+                .iter()
+                .find(|item| {
+                    matches!(item,
+                        MenuItem::Action { name, .. } if name == "Save File"
+                    )
+                })
+                .unwrap();
+            assert_eq!(save.is_disabled(), !open);
         }
     }
 

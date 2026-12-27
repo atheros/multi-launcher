@@ -713,7 +713,7 @@ impl Launcher {
     fn file_view(&self, cx: &mut Context<Self>) -> Div {
         let ex = &self.explorer;
         let Some(path) = self.file_path() else {
-            return empty(tr("Select a file to preview"));
+            return empty(tr("Select a file to edit"));
         };
         let name = ex.file.clone().unwrap();
         let mut header = bar().child(icon("file-code", MUTED)).child(
@@ -729,7 +729,7 @@ impl Launcher {
                     .unwrap_or_else(|| tr("Loading file…").into()),
             ));
         };
-        if doc.editing {
+        if doc.dirty || doc.review.is_some() || doc.error.is_some() || doc.saving {
             let dirty = doc.dirty;
             let (status, color) = if doc.review.is_some() {
                 (tr("Changed on disk"), DIRTY)
@@ -739,10 +739,8 @@ impl Launcher {
                 (tr("Save failed"), RED)
             } else if doc.manual_only {
                 (tr("Save manually"), DIRTY)
-            } else if dirty {
-                (tr("Modified"), DIRTY)
             } else {
-                (tr("Saved"), RUN)
+                (tr("Modified"), DIRTY)
             };
             let reviewing = doc.review.as_ref().is_some_and(|r| r.page != Page::Editor);
             header = header
@@ -750,54 +748,48 @@ impl Launcher {
                     el.child(muted(status).text_color(rgb(color)))
                 })
                 .when(dirty, |el| el.child(dot(DIRTY)))
-                .child(
-                    icon_button(
-                        "cancel-edit",
-                        if doc.review.is_some() {
-                            "refresh-cw"
-                        } else {
-                            "x"
-                        },
-                        if doc.review.is_some() {
-                            tr("Discard draft and reload from disk")
-                        } else {
-                            tr("Exit editing")
-                        },
-                        MUTED,
-                    )
-                    .on_click(cx.listener(move |app, _, win, cx| {
-                        if !dirty {
-                            app.load_file(name.clone(), cx);
-                            return;
-                        }
-                        if let Some(doc) = app.explorer.documents.get_mut(&path) {
-                            doc.cancel_pending_save();
-                            cx.notify();
-                        }
-                        let owner = cx.weak_entity();
-                        let name = name.clone();
-                        let path = path.clone();
-                        win.open_alert_dialog(cx, move |dialog, _, _| {
-                            let owner = owner.clone();
+                .when(dirty || doc.review.is_some(), |el| {
+                    el.child(
+                        icon_button(
+                            "discard-draft",
+                            "refresh-cw",
+                            tr("Discard draft and reload from disk"),
+                            MUTED,
+                        )
+                        .on_click(cx.listener(move |app, _, win, cx| {
+                            if !dirty {
+                                app.load_file(name.clone(), cx);
+                                return;
+                            }
+                            if let Some(doc) = app.explorer.documents.get_mut(&path) {
+                                doc.cancel_pending_save();
+                                cx.notify();
+                            }
+                            let owner = cx.weak_entity();
                             let name = name.clone();
                             let path = path.clone();
-                            dialog
-                                .confirm()
-                                .title(tr("Discard unsaved edits?"))
-                                .description(name.clone())
-                                .ok_text(tr("Discard"))
-                                .on_ok(move |_, _, cx| {
-                                    let _ = owner.update(cx, |app, cx| {
-                                        app.explorer.documents.remove(&path);
-                                        if app.file_path().as_ref() == Some(&path) {
-                                            app.load_file(name.clone(), cx);
-                                        }
-                                    });
-                                    true
-                                })
-                        });
-                    })),
-                );
+                            win.open_alert_dialog(cx, move |dialog, _, _| {
+                                let owner = owner.clone();
+                                let name = name.clone();
+                                let path = path.clone();
+                                dialog
+                                    .confirm()
+                                    .title(tr("Discard unsaved edits?"))
+                                    .description(name.clone())
+                                    .ok_text(tr("Discard"))
+                                    .on_ok(move |_, _, cx| {
+                                        let _ = owner.update(cx, |app, cx| {
+                                            app.explorer.documents.remove(&path);
+                                            if app.file_path().as_ref() == Some(&path) {
+                                                app.load_file(name.clone(), cx);
+                                            }
+                                        });
+                                        true
+                                    })
+                            });
+                        })),
+                    )
+                });
             if let Some(review) = &doc.review {
                 if reviewing {
                     return self.review_view(header, review, cx);
@@ -812,32 +804,21 @@ impl Launcher {
                         .on_click(cx.listener(|app, _, _, cx| app.save_document(cx))),
                 );
             }
-        } else {
-            if let Some(change) = self
-                .repo()
-                .and_then(|r| self.repositories.get(r))
-                .and_then(|s| s.summary.as_ref())
-                .and_then(|s| s.changes.iter().find(|c| c.path == name))
-                .cloned()
-            {
-                header = header.child(
-                    icon_button("file-diff", "git-compare", tr("View diff"), MUTED).on_click(
-                        cx.listener(move |app, _, _, cx| {
-                            app.explorer.mode = Mode::Changes;
-                            app.load_change(change.clone(), cx);
-                        }),
-                    ),
-                );
-            }
-            header = header.child(button("edit", "pencil", tr("Edit"), BLUE).on_click(
-                cx.listener(move |app, _, win, cx| {
-                    if let Some(doc) = app.explorer.documents.get_mut(&path) {
-                        doc.editing = true;
-                        doc.editor.read(cx).focus_handle(cx).focus(win, cx);
-                        cx.notify();
-                    }
-                }),
-            ));
+        } else if let Some(change) = self
+            .repo()
+            .and_then(|r| self.repositories.get(r))
+            .and_then(|s| s.summary.as_ref())
+            .and_then(|s| s.changes.iter().find(|c| c.path == name))
+            .cloned()
+        {
+            header = header.child(
+                icon_button("file-diff", "git-compare", tr("View diff"), MUTED).on_click(
+                    cx.listener(move |app, _, _, cx| {
+                        app.explorer.mode = Mode::Changes;
+                        app.load_change(change.clone(), cx);
+                    }),
+                ),
+            );
         }
         col()
             .size_full()
@@ -855,7 +836,6 @@ impl Launcher {
             .child(
                 div().flex_1().min_h_0().overflow_hidden().child(
                     Editor::new(&doc.editor)
-                        .readonly(!doc.editing)
                         .bordered(false)
                         .size_full()
                         .h(relative(1.)),

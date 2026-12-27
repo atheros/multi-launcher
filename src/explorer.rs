@@ -31,7 +31,6 @@ pub struct Document {
     pub error: Option<String>,
     pub review: Option<Review>,
     pub manual_only: bool,
-    pub editing: bool,
     pub dirty: bool,
 }
 
@@ -380,7 +379,6 @@ impl Launcher {
         cx.subscribe(&editor, move |app, editor, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change)
                 && let Some(doc) = app.explorer.documents.get_mut(&key)
-                && doc.editing
                 && doc.editor == editor
             {
                 // Dropping the previous job cancels its timer or pending delivery.
@@ -410,7 +408,6 @@ impl Launcher {
                 original,
                 editor,
                 dirty: false,
-                editing: false,
             },
         );
     }
@@ -432,9 +429,6 @@ impl Launcher {
         let Some(doc) = self.explorer.documents.get_mut(&path) else {
             return;
         };
-        if !doc.editing {
-            return;
-        }
         if let Some(review) = &mut doc.review {
             if review.page == Page::Editor {
                 review.page = Page::External;

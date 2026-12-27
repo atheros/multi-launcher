@@ -184,7 +184,7 @@ On disk	Na dysku	Sur disque	На диску	En disco	Auf Datenträger	Su disco	�
 Merge	Scal	Fusionner	Об’єднати	Fusionar	Zusammenführen	Unisci	合并	マージ	병합
 Apply	Zastosuj	Appliquer	Застосувати	Aplicar	Übernehmen	Applica	应用	適用	적용
 Apply to the editor without saving	Zastosuj w edytorze bez zapisu	Appliquer sans enregistrer	Застосувати без збереження	Aplicar sin guardar	Ohne Speichern übernehmen	Applica senza salvare	应用到编辑器但不保存	保存せずエディターに適用	저장하지 않고 편집기에 적용
-Select a file to preview	Wybierz plik do podglądu	Sélectionnez un fichier à prévisualiser	Виберіть файл для перегляду	Selecciona un archivo para ver	Datei für Vorschau auswählen	Scegli un file per l’anteprima	选择文件以预览	ファイルを選択してプレビュー	미리 볼 파일 선택
+Select a file to edit	Wybierz plik do edycji	Sélectionnez un fichier à modifier	Виберіть файл для редагування	Selecciona un archivo para editar	Datei zum Bearbeiten auswählen	Scegli un file da modificare	选择文件以编辑	編集するファイルを選択	편집할 파일 선택
 Loading file	Wczytywanie pliku	Chargement du fichier	Завантаження файлу	Cargando archivo	Datei wird geladen	Caricamento file	正在加载文件	ファイルを読み込み中	파일 로드 중
 Changed on disk	Zmieniono na dysku	Modifié sur disque	Змінено на диску	Modificado en disco	Extern geändert	Modificato su disco	磁盘上已更改	ディスク上で変更あり	디스크에서 변경됨
 Saving	Zapisywanie	Enregistrement	Збереження	Guardando	Speichern	Salvataggio	保存中	保存中	저장 중
@@ -193,7 +193,6 @@ Save manually	Zapisz ręcznie	Enregistrer manuellement	Зберегти вруч
 Modified	Zmieniono	Modifié	Змінено	Modificado	Geändert	Modificato	已修改	変更済み	수정됨
 Saved	Zapisano	Enregistré	Збережено	Guardado	Gespeichert	Salvato	已保存	保存済み	저장됨
 Discard draft and reload from disk	Odrzuć szkic i wczytaj z dysku	Abandonner le brouillon et recharger	Відкинути чернетку та перечитати файл	Descartar borrador y recargar	Entwurf verwerfen und neu laden	Scarta bozza e ricarica	放弃草稿并重新加载	下書きを破棄して再読込	초안 버리고 다시 로드
-Exit editing	Zakończ edycję	Quitter l’édition	Завершити редагування	Salir de edición	Bearbeitung beenden	Esci dalla modifica	退出编辑	編集を終了	편집 종료
 Discard unsaved edits?	Odrzucić niezapisane zmiany?	Abandonner les modifications ?	Відкинути незбережені зміни?	¿Descartar cambios sin guardar?	Ungespeicherte Änderungen verwerfen?	Scartare modifiche non salvate?	放弃未保存的更改？	未保存の編集を破棄しますか？	저장하지 않은 변경을 버릴까요?
 Discard	Odrzuć	Abandonner	Відкинути	Descartar	Verwerfen	Scarta	放弃	破棄	버리기
 Review	Porównaj	Examiner	Переглянути	Revisar	Prüfen	Rivedi	查看	確認	검토
