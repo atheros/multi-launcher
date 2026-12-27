@@ -3,6 +3,7 @@ set -euo pipefail
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
 app=$(mktemp -d)
+chmod 755 "$app"
 mkdir -p dist "$app/usr/share/applications" "$app/DEBIAN"
 install -Dm755 target/release/multi-launcher "$app/usr/bin/multi-launcher"
 install -Dm644 LICENSE "$app/usr/share/doc/multi-launcher/copyright"
