@@ -136,26 +136,26 @@ fn source(repo: &Path, path: &Path) -> Result<String> {
     for component in rel.components() {
         ensure!(
             matches!(component, std::path::Component::Normal(_)),
-            "Invalid file path"
+            tr("Invalid file path")
         );
         current.push(component);
         ensure!(
             !current.symlink_metadata()?.is_symlink(),
-            "Symbolic links cannot be previewed"
+            tr("Symbolic links cannot be previewed")
         );
     }
     ensure!(
         current.canonicalize()?.starts_with(repo.canonicalize()?),
-        "Outside the repository"
+        tr("Outside the repository")
     );
-    ensure!(current.is_file(), "Only regular files can be opened");
+    ensure!(current.is_file(), tr("Only regular files can be opened"));
     let mut bytes = vec![];
     fs::File::open(current)?
         .take(FILE_LIMIT + 1)
         .read_to_end(&mut bytes)?;
     ensure!(
         bytes.len() as u64 <= FILE_LIMIT,
-        "File exceeds the 2 MiB preview limit"
+        tr("File exceeds the 2 MiB preview limit")
     );
     ensure!(!bytes.contains(&0), tr("Binary file"));
     Ok(String::from_utf8(bytes)?)
@@ -203,13 +203,13 @@ fn prepare_save(path: &Path, original: &str, value: &str) -> Result<Prepared> {
     if original.contains("\r\n") {
         ensure!(
             !original.replace("\r\n", "").contains('\n'),
-            "Mixed line endings · Use an external editor"
+            tr("Mixed line endings · Use an external editor")
         );
         text = text.replace("\r\n", "\n").replace('\n', "\r\n");
     }
     ensure!(
         text.len() as u64 <= FILE_LIMIT,
-        "File exceeds the 2 MiB edit limit"
+        tr("File exceeds the 2 MiB edit limit")
     );
     if text == original {
         return Ok(Prepared { text, temp: None });

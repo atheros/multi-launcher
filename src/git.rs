@@ -265,7 +265,7 @@ pub fn run(
         let current = status(repo, false)?;
         ensure!(
             expected.is_some_and(|s| s.index == current.index),
-            "The branch or index changed. Review the refreshed list and retry."
+            tr("The branch or index changed. Review the refreshed list and retry.")
         );
         ensure!(
             !current.blocked,
@@ -274,14 +274,14 @@ pub fn run(
         match action {
             Action::Toggle(files) => {
                 let Some(first) = files.first() else {
-                    anyhow::bail!("No files selected")
+                    anyhow::bail!(tr("No files selected"))
                 };
                 let available: std::collections::HashSet<_> = current.changes.iter().collect();
                 ensure!(
                     files
                         .iter()
                         .all(|c| c.staged == first.staged && available.contains(c)),
-                    "File status changed. Review and retry."
+                    tr("File status changed. Review and retry.")
                 );
                 cmd.arg("--literal-pathspecs");
                 if first.staged {
@@ -311,19 +311,19 @@ pub fn run(
                 ensure!(!message.trim().is_empty(), tr("Enter a commit message"));
                 ensure!(
                     current.changes.iter().any(|c| c.staged),
-                    "No staged changes"
+                    tr("No staged changes")
                 );
                 if push {
                     ensure!(
                         current.upstream.is_some()
                             && expected.is_some_and(|s| s.upstream == current.upstream),
-                        "Upstream missing or changed. Review the refreshed branch and retry."
+                        tr("Upstream missing or changed. Review the refreshed branch and retry.")
                     );
                 }
                 cmd.args(["commit", "-m", message.trim()]);
                 execute(cmd, tx)?;
                 if push {
-                    let _ = tx.send_blocking("Committed locally. Starting git push…".into());
+                    let _ = tx.send_blocking(tr("Committed locally. Starting git push…").into());
                     if let Err(error) = remote(repo, Action::Push, expected, tx) {
                         return Ok(Outcome::PushFailed(error));
                     }
@@ -362,7 +362,7 @@ fn remote(
         let local = std::str::from_utf8(&head)?.trim();
         let branch = local
             .strip_prefix("refs/heads/")
-            .ok_or_else(|| anyhow::anyhow!("No branch checked out"))?;
+            .ok_or_else(|| anyhow::anyhow!(tr("No branch checked out")))?;
         let target = read(
             repo,
             &[
@@ -377,12 +377,12 @@ fn remote(
         let dest = fields.next().unwrap_or_default();
         ensure!(
             !upstream.is_empty() && !remote.is_empty() && dest.starts_with("refs/heads/"),
-            "No upstream branch configured"
+            tr("No upstream branch configured")
         );
         if let Some(s) = expected {
             ensure!(
                 s.branch == branch && s.upstream.as_deref() == Some(upstream),
-                "Branch or upstream changed. Check the refreshed toolbar and retry."
+                tr("Branch or upstream changed. Check the refreshed toolbar and retry.")
             );
         }
         let _ = tx.send_blocking(format!("{branch} · {upstream}"));
@@ -399,7 +399,7 @@ fn remote(
                 dest,
             ]);
         } else if action == Action::Push {
-            ensure!(remote != ".", "Push requires a remote upstream");
+            ensure!(remote != ".", tr("Push requires a remote upstream"));
             cmd.args([
                 "push",
                 "--no-follow-tags",
@@ -520,11 +520,11 @@ pub fn patch(repo: &Path, change: &Change) -> Result<String> {
     result?;
     ensure!(
         bytes.len() as u64 <= LIMIT,
-        "Patch exceeds the 4 MiB preview limit"
+        tr("Patch exceeds the 4 MiB preview limit")
     );
     ensure!(
         status.success() || (change.kind == '?' && status.code() == Some(1)),
-        "Git could not read this change"
+        tr("Git could not read this change")
     );
     Ok(String::from_utf8(bytes)?)
 }

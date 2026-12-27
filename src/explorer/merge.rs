@@ -100,7 +100,7 @@ fn compare(name: &str, before: &str, after: &str) -> Result<DiffFile> {
         .map_err(|e| anyhow::anyhow!("{}", e.message()))?
         .into_iter()
         .next()
-        .ok_or_else(|| anyhow::anyhow!("No comparable lines"))?;
+        .ok_or_else(|| anyhow::anyhow!(tr("No comparable lines")))?;
     Ok(file.with_language(language.to_owned()))
 }
 
@@ -115,7 +115,7 @@ fn merge(name: &str, base: &str, draft: &str, disk: &str) -> Result<(DiffFile, P
                     .any(
                         |m| line == *m || line.strip_prefix(m).is_some_and(|s| s.starts_with(' '))
                     )),
-            "Existing conflict markers · Merge manually"
+            tr("Existing conflict markers · Merge manually")
         );
     }
     #[cfg(unix)]
@@ -136,11 +136,11 @@ fn merge(name: &str, base: &str, draft: &str, disk: &str) -> Result<(DiffFile, P
             "--stdout",
             "--diff3",
             "-L",
-            "My draft",
+            tr("My draft"),
             "-L",
-            "Last saved",
+            tr("Last saved"),
             "-L",
-            "On disk",
+            tr("On disk"),
             "draft",
             "base",
             "disk",
@@ -149,7 +149,7 @@ fn merge(name: &str, base: &str, draft: &str, disk: &str) -> Result<(DiffFile, P
     let code = output.status.code().unwrap_or(-1);
     ensure!(
         (0..=127).contains(&code),
-        "Git could not merge these versions"
+        tr("Git could not merge these versions")
     );
     let text = String::from_utf8(output.stdout)?;
     if code == 0 {
@@ -159,7 +159,7 @@ fn merge(name: &str, base: &str, draft: &str, disk: &str) -> Result<(DiffFile, P
         .map_err(|e| anyhow::anyhow!("{}", e.message()))?;
     ensure!(
         file.conflicts().len().min(127) == code as usize,
-        "Unexpected conflict markers"
+        tr("Unexpected conflict markers")
     );
     Ok((file, Proposal::Conflicts))
 }
