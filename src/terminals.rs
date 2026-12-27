@@ -376,7 +376,7 @@ impl Launcher {
                             true
                         }
                         Err(e) => {
-                            app.finish_tab(id, format!("Failed · {e}"), win, cx);
+                            app.finish_tab(id, format!("{} · {e}", tr("Failed")), win, cx);
                             false
                         }
                     }
@@ -391,7 +391,7 @@ impl Launcher {
                 .ok()
                 .flatten()
                 .and_then(|v| v.code())
-                .map_or_else(|| "Closed".into(), |c| format!("Exit {c}"));
+                .map_or_else(|| "Closed".into(), |c| format!("{} {c}", tr("Exit code")));
             let _ = owner.update_in(cx, |app, win, cx| app.finish_tab(id, status, win, cx));
         })
         .detach();
@@ -442,7 +442,7 @@ impl Launcher {
                 match console.process.kill() {
                     Ok(()) => tab.status = "Closing".into(),
                     Err(e) => {
-                        self.notice = format!("Cannot close terminal · {e}");
+                        self.notice = format!("{} · {e}", tr("Cannot close terminal"));
                         tab.closing = false;
                         tab.restart = false;
                         self.quitting = false;

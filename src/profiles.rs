@@ -1,5 +1,6 @@
 //! Only the selected project's two files participate. No discovery-time execution.
 use crate::terminals::{Launch, executable};
+use crate::tr;
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -49,7 +50,7 @@ pub fn read_file(path: &Path) -> Result<Option<String>> {
     match path.symlink_metadata() {
         Ok(m) => ensure!(
             m.is_file() && m.len() <= 256 * 1024,
-            "Expected a regular configuration file up to 256 KiB"
+            tr("Expected a regular configuration file up to 256 KiB")
         ),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
@@ -58,16 +59,17 @@ pub fn read_file(path: &Path) -> Result<Option<String>> {
 }
 pub fn parse(raw: &str) -> Result<Value> {
     let doc: Value = serde_json::from_str(raw)?;
-    ensure!(doc["version"] == 1, "Expected version 1");
+    ensure!(doc["version"] == 1, tr("Expected version 1"));
     let mut ids = HashSet::new();
     for p in doc["terminals"]
         .as_array()
-        .context("Expected terminals array")?
+        .context(tr("Expected terminals array"))?
     {
-        let id = p["id"].as_str().context("Missing profile id")?;
+        let id = p["id"].as_str().context(tr("Missing profile id"))?;
         ensure!(
             identifier(id) && ids.insert(id),
-            "Invalid or duplicate terminal id {id:?}"
+            "{} {id:?}",
+            tr("Invalid or duplicate terminal id")
         );
     }
     Ok(doc)
@@ -84,8 +86,8 @@ pub fn merge(shared: &Value, local: &Value) -> Result<Vec<Profile>> {
     for entry in local["terminals"].as_array().into_iter().flatten() {
         if let Some(base) = rows.iter_mut().find(|row| row["id"] == entry["id"]) {
             base.as_object_mut()
-                .context("Expected profile object")?
-                .extend(entry.as_object().context("Expected override")?.clone());
+                .context(tr("Expected profile object"))?
+                .extend(entry.as_object().context(tr("Expected override"))?.clone());
         } else {
             rows.push(entry.clone());
         }
@@ -93,7 +95,7 @@ pub fn merge(shared: &Value, local: &Value) -> Result<Vec<Profile>> {
     rows.into_iter()
         .map(|row| {
             let profile: Profile = serde_json::from_value(row.clone())
-                .with_context(|| format!("Profile {}", row["id"]))?;
+                .with_context(|| format!("{} {}", tr("Profile"), row["id"]))?;
             profile.validate()?;
             Ok(profile)
         })
@@ -127,7 +129,7 @@ fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
 fn resolve(program: &str) -> Result<PathBuf> {
-    executable(program).with_context(|| format!("{program} not found"))
+    executable(program).with_context(|| format!("{} · {program}", tr("Program not found")))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -152,7 +154,7 @@ impl Profile {
             identifier(&self.id)
                 && !self.name.trim().is_empty()
                 && !self.name.contains(char::is_control),
-            "Invalid terminal name or id"
+            tr("Invalid terminal name or id")
         );
         for s in [
             &self.shell,
@@ -168,21 +170,27 @@ impl Profile {
         {
             ensure!(
                 !s.is_empty() && !s.contains(char::is_control),
-                "Invalid value in {}",
+                "{} · {}",
+                tr("Invalid value"),
                 self.id
             );
         }
         ensure!(
             self.args.iter().all(|s| !s.contains('\0')),
-            "Invalid argument"
+            tr("Invalid argument")
         );
         if let Some(Tmux::Named { session }) = &self.tmux {
-            ensure!(identifier(session), "Invalid tmux name in {}", self.id);
+            ensure!(
+                identifier(session),
+                "{} · {}",
+                tr("Invalid tmux name"),
+                self.id
+            );
         }
         if self.persistent() {
             ensure!(
                 !self.cwd.as_ref().is_some_and(|s| s.contains('#')),
-                "tmux directories cannot contain format tokens"
+                tr("tmux directories cannot contain format tokens")
             );
         }
         if let Some(platforms) = &self.platforms {
@@ -191,7 +199,7 @@ impl Profile {
                     && platforms
                         .iter()
                         .all(|p| matches!(p.as_str(), "macos" | "windows" | "linux")),
-                "Platforms must be macos, linux or windows"
+                tr("Platforms must be macos, linux or windows")
             );
         }
         match self.kind.as_str() {
@@ -200,16 +208,16 @@ impl Profile {
                 self.distribution
                     .as_ref()
                     .is_some_and(|d| !d.starts_with('-')),
-                "Expected a WSL distribution"
+                tr("Expected a WSL distribution")
             ),
             "ssh" => {
-                let host = self.host.as_deref().context("Missing SSH host")?;
+                let host = self.host.as_deref().context(tr("Missing SSH host"))?;
                 ensure!(
                     !host.starts_with('-')
                         && host
                             .bytes()
                             .all(|c| c.is_ascii_alphanumeric() || b"._-:".contains(&c)),
-                    "Invalid SSH host or alias"
+                    tr("Invalid SSH host or alias")
                 );
                 if let Some(user) = &self.user {
                     ensure!(
@@ -217,20 +225,20 @@ impl Profile {
                             && user
                                 .bytes()
                                 .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c)),
-                        "Invalid SSH user"
+                        tr("Invalid SSH user")
                     );
                 }
-                ensure!(self.port != Some(0), "Invalid port");
+                ensure!(self.port != Some(0), tr("Invalid port"));
                 ensure!(
                     self.cwd.as_ref().is_none_or(|p| p.starts_with('/')),
-                    "Use an absolute remote directory"
+                    tr("Use an absolute remote directory")
                 );
             }
             "custom" => ensure!(
                 self.program.is_some() && !self.persistent(),
-                "Custom profiles require a program and manage their own tmux"
+                tr("Custom profiles require a program and manage their own tmux")
             ),
-            _ => bail!("Unknown profile type {}", self.kind),
+            _ => bail!("{} · {}", tr("Unknown profile type"), self.kind),
         }
         Ok(())
     }
@@ -255,9 +263,9 @@ impl Profile {
     }
     pub fn plan(&self, dir: &Path, default: &Launch, action: Action) -> Result<Launch> {
         self.validate()?;
-        ensure!(self.supported(), "Unavailable on this platform");
+        ensure!(self.supported(), tr("Unavailable on this platform"));
         let use_tmux = self.persistent() && action != Action::Plain;
-        ensure!(action != Action::Kill || use_tmux, "No tmux session");
+        ensure!(action != Action::Kill || use_tmux, tr("No tmux session"));
         let session = self.session(dir);
         let mut tmux: Vec<String> = if action == Action::Kill {
             vec!["kill-session".into(), "-t".into(), format!("={session}")]
@@ -319,7 +327,7 @@ impl Profile {
                 } else {
                     resolve(program)?
                 };
-                ensure!(p.is_file(), "Program not found · {}", p.display());
+                ensure!(p.is_file(), "{} · {}", tr("Program not found"), p.display());
                 let mut l = Launch::local(&self.name, p);
                 l.args = self.args.clone();
                 l
@@ -330,7 +338,7 @@ impl Profile {
                     Some(name) => Launch::local(&self.name, resolve(name)?),
                 };
                 if use_tmux {
-                    ensure!(!cfg!(windows), "Use a WSL profile for tmux on Windows");
+                    ensure!(!cfg!(windows), tr("Use a WSL profile for tmux on Windows"));
                     if action != Action::Kill
                         && self.shell.as_deref().is_some_and(|s| s != "default")
                     {
@@ -347,7 +355,7 @@ impl Profile {
         {
             launch.cwd = PathBuf::from(cwd);
         }
-        ensure!(!launch.program.contains('"'), "Invalid executable path");
+        ensure!(!launch.program.contains('"'), tr("Invalid executable path"));
         launch.name = self.name.clone();
         launch.profile = Some(self.clone());
         if use_tmux {

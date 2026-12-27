@@ -45,7 +45,7 @@ impl Files {
         let mut docs = self.docs.clone();
         let rows = docs[ix]["terminals"]
             .as_array_mut()
-            .context("Missing terminals")?;
+            .context(tr("Missing terminals"))?;
         let index = old.and_then(|id| rows.iter().position(|v| v["id"] == id));
         match (index, value) {
             (Some(i), Some(v)) => rows[i] = v,
@@ -53,17 +53,20 @@ impl Files {
                 rows.remove(i);
             }
             (None, Some(v)) => rows.push(v),
-            (None, None) => anyhow::bail!("Profile no longer exists"),
+            (None, None) => anyhow::bail!(tr("Profile no longer exists")),
         }
         let body = serde_json::to_string_pretty(&docs[ix])? + "\n";
-        ensure!(body.len() <= 256 * 1024, "Configuration exceeds 256 KiB");
+        ensure!(
+            body.len() <= 256 * 1024,
+            tr("Configuration exceeds 256 KiB")
+        );
         profiles::parse(&body)?;
         profiles::merge(&docs[0], &docs[1])?;
         let mut temp = tempfile::NamedTempFile::new_in(&self.dir)?;
         temp.write_all(body.as_bytes())?;
         ensure!(
             self.raw == Self::read(&self.dir)?.raw,
-            "Configuration changed. Reopen this form."
+            tr("Configuration changed. Reopen this form.")
         );
         if self.raw[ix].is_some() {
             let perms = path.symlink_metadata()?.permissions();
@@ -133,10 +136,10 @@ pub fn change(original: &Value, inputs: Vec<(&str, String)>) -> Result<Value> {
                 "off" | "false" => json!(false),
                 _ => json!({"session":s}),
             },
-            "port" => json!(s.parse::<u16>().context("Enter a valid port")?),
+            "port" => json!(s.parse::<u16>().context(tr("Enter a valid port"))?),
             "args" => json!(
                 serde_json::from_str::<Vec<String>>(s)
-                    .context("Use a JSON array of strings for arguments")?
+                    .context(tr("Use a JSON array of strings for arguments"))?
             ),
             "platforms" => json!(s.split(',').map(str::trim).collect::<Vec<_>>()),
             _ => json!(s),

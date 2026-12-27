@@ -131,7 +131,9 @@ impl Launcher {
             Action::Fetch => "git fetch".to_owned(),
             Action::Pull => "git pull --ff-only --no-rebase --no-autostash".to_owned(),
             Action::Push => "git push".to_owned(),
-            Action::Toggle(files) => format!("{} · {} paths", action.label(), files.len()),
+            Action::Toggle(files) => {
+                format!("{} · {} ({})", action.label(), tr("Files"), files.len())
+            }
             Action::Commit { .. } => "git commit".to_owned(),
         };
         state.append(format!("$ {command}"));
@@ -162,7 +164,7 @@ impl Launcher {
             let outcome = result
                 .recv()
                 .await
-                .unwrap_or_else(|_| Err(anyhow::anyhow!("Git worker stopped")));
+                .unwrap_or_else(|_| Err(anyhow::anyhow!(tr("Git worker stopped"))));
             let _ = this.update(cx, |app, cx| {
                 let state = app.repositories.get_mut(&repo).unwrap();
                 let action = state.busy.take().unwrap();
@@ -189,11 +191,14 @@ impl Launcher {
                     }
                 }
                 let message = match outcome {
-                    Ok(git::Outcome::Complete) => format!("{} complete", action.label()),
+                    Ok(git::Outcome::Complete) => format!("{} · {}", action.label(), tr("Done")),
                     Ok(git::Outcome::PushFailed(e)) => {
-                        format!("Committed locally. Push failed · {e}. Retry with Push.")
+                        format!(
+                            "{} · {e}",
+                            tr("Committed locally. Push failed. Retry with Push.")
+                        )
                     }
-                    Err(e) => format!("{} failed · {e}", action.label()),
+                    Err(e) => format!("{} · {} · {e}", action.label(), tr("Failed")),
                 };
                 state.append(message.clone());
                 app.record(format!("{} · {message}", repo.display()));

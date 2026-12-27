@@ -272,7 +272,7 @@ impl Launcher {
                                 .small()
                                 .ghost()
                                 .label(tr("Remove"))
-                                .accessibility_label(format!("Remove {full_path}"))
+                                .accessibility_label(format!("{} {full_path}", tr("Remove")))
                                 .on_click(move |_, _, cx| {
                                     owner.update(cx, |app, cx| {
                                         app.workspace.roots.remove(i);
@@ -1030,18 +1030,16 @@ impl Launcher {
             } else {
                 String::new()
             };
-            let branch = format!(
-                "{} · {} · {} behind, {} ahead{}",
+            let mut branch = format!(
+                "{} · {} · {}",
                 s.branch,
                 s.upstream.as_deref().unwrap_or(tr("No upstream")),
-                s.behind,
-                s.ahead,
-                if diverged {
-                    " · Diverged, fast-forward unavailable"
-                } else {
-                    ""
-                }
+                i18n::interpolate("{} behind, {} ahead", &[&s.behind, &s.ahead])
             );
+            if diverged {
+                branch.push_str(" · ");
+                branch.push_str(tr("Diverged, fast-forward unavailable"));
+            }
             toolbar = toolbar.child(
                 row()
                     .id("branch")
@@ -1062,20 +1060,18 @@ impl Launcher {
                     })))
                     .tooltip(project_tip(branch)),
             );
-            let files = format!(
+            let files = i18n::interpolate(
                 "{} added ({} untracked), {} modified, {} deleted · Entire repository",
-                s.added, s.untracked, s.modified, s.deleted
+                &[&s.added, &s.untracked, &s.modified, &s.deleted],
             );
-            let lines = format!(
-                "{} insertions, {} deletions since HEAD{}",
-                s.insertions,
-                s.deletions,
-                if s.partial {
-                    " · Some new files skipped"
-                } else {
-                    ""
-                }
+            let mut lines = i18n::interpolate(
+                "{} insertions, {} deletions since HEAD",
+                &[&s.insertions, &s.deletions],
             );
+            if s.partial {
+                lines.push_str(" · ");
+                lines.push_str(tr("Some new files skipped"));
+            }
             toolbar = toolbar
                 .child(
                     row()

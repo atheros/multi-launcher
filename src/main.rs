@@ -258,8 +258,10 @@ impl Launcher {
                     }
                     app.scanning = false;
                     app.record(format!(
-                        "Scanned {} projects · {errors} unreadable folders",
-                        projects.len()
+                        "{} ({}) · {}",
+                        tr("Projects"),
+                        projects.len(),
+                        i18n::interpolate("Unreadable folders: {}", &[&errors])
                     ));
                     app.projects = projects;
                     app.expanded.extend(
@@ -549,7 +551,12 @@ impl Launcher {
                 return;
             }
         };
-        self.record(format!("Starting {} / {}", key.0.display(), key.1));
+        self.record(format!(
+            "{} · {} / {}",
+            tr("Starting"),
+            key.0.display(),
+            key.1
+        ));
         self.finished.retain(|k| k != &key);
         self.sessions.insert(
             key.clone(),
@@ -615,11 +622,11 @@ impl Launcher {
                     "Killing" => "Killed".into(),
                     _ => status
                         .and_then(|v| v.code())
-                        .map_or_else(|| "Stopped".into(), |c| format!("Exit {c}")),
+                        .map_or_else(|| "Stopped".into(), |c| format!("{} {c}", tr("Exit code"))),
                 };
                 let restart = s.restart;
                 let status = s.status.clone();
-                app.record(format!("{} / {} · {status}", key.0.display(), key.1));
+                app.record(format!("{} / {} · {}", key.0.display(), key.1, tr(&status)));
                 app.finished.push_back(key.clone());
                 if app.finished.len() > 8 {
                     let visible = app.key();

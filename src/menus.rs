@@ -713,11 +713,11 @@ impl Launcher {
             }
             Err(err) => {
                 self.notice = format!(
-                    "Could not open {} · {err}",
+                    "{} · {err}",
                     if editor {
-                        "editor (check Settings)"
+                        tr("Could not open editor. Check Settings.")
                     } else {
-                        "terminal"
+                        tr("Could not open terminal")
                     }
                 )
             }
