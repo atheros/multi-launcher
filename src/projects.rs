@@ -8,6 +8,9 @@ use std::{
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct Workspace {
+    // Workspaces saved before onboarding was added are already configured.
+    #[serde(default)]
+    pub setup_pending: bool,
     pub roots: Vec<PathBuf>,
     pub active: BTreeSet<PathBuf>,
     #[serde(default)]
@@ -26,6 +29,10 @@ pub struct Workspace {
 
 impl Workspace {
     fn file() -> PathBuf {
+        #[cfg(debug_assertions)]
+        if let Some(dir) = std::env::var_os("MULTI_LAUNCHER_DEV_CONFIG") {
+            return PathBuf::from(dir).join("workspace.json");
+        }
         dirs::config_dir()
             .unwrap_or_else(std::env::temp_dir)
             .join("multi-launcher/workspace.json")
@@ -59,6 +66,8 @@ impl Workspace {
             .collect();
         Self {
             roots,
+            setup_pending: true,
+            start_all: true,
             ..Default::default()
         }
     }
@@ -370,6 +379,19 @@ pub fn github(path: &Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn setup_state_preserves_existing_workspaces() {
+        let mut workspace: super::Workspace =
+            serde_json::from_str(r#"{"roots":[],"active":[]}"#).unwrap();
+        assert!(!workspace.setup_pending);
+        workspace.setup_pending = true;
+        let saved = serde_json::to_vec(&workspace).unwrap();
+        assert!(
+            serde_json::from_slice::<super::Workspace>(&saved)
+                .unwrap()
+                .setup_pending
+        );
+    }
     use super::*;
     #[test]
     fn nested_and_overlapping() {

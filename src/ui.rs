@@ -1,4 +1,5 @@
 mod profile_form;
+mod setup;
 mod shells;
 mod tools;
 use super::*;
@@ -13,6 +14,7 @@ use gpui_component::{
     tree::tree,
 };
 use menus::Command;
+pub(super) use setup::Step;
 use terminals::Target;
 
 const INK: u32 = 0x101217;
@@ -200,6 +202,64 @@ impl Launcher {
             )
     }
 
+    fn folder_list(&self, launcher: &Entity<Self>, height: f32) -> impl IntoElement + use<> {
+        let live = self.sessions.values().any(|session| session.live);
+        let roots = &self.workspace.roots;
+        col()
+            .id("roots")
+            .mt_3()
+            .max_h(px(height))
+            .overflow_y_scroll()
+            .rounded_md()
+            .border_1()
+            .border_color(rgb(EDGE))
+            .bg(rgb(INK))
+            .when(roots.is_empty(), |list| {
+                list.child(
+                    row()
+                        .h(px(88.))
+                        .justify_center()
+                        .child(icon("folder-open", MUTED))
+                        .child(muted("No folders added")),
+                )
+            })
+            .children(roots.iter().enumerate().map(|(i, path)| {
+                let owner = launcher.clone();
+                let full_path = path.display().to_string();
+                row()
+                    .id(("root", i))
+                    .h(px(60.))
+                    .px_3()
+                    .gap_3()
+                    .flex_shrink_0()
+                    .when(i > 0, |row| row.border_t_1().border_color(rgb(EDGE)))
+                    .child(icon("folder-open", BLUE).size(px(18.)))
+                    .child(
+                        col()
+                            .flex_1()
+                            .id("path")
+                            .child(text(projects::name(path)).font_weight(FontWeight::MEDIUM))
+                            .child(muted(full_path.clone()))
+                            .tooltip(project_tip(full_path.clone())),
+                    )
+                    .when(!live, |row| {
+                        row.child(
+                            Button::new(("remove", i))
+                                .small()
+                                .ghost()
+                                .label("Remove")
+                                .accessibility_label(format!("Remove {full_path}"))
+                                .on_click(move |_, _, cx| {
+                                    owner.update(cx, |app, cx| {
+                                        app.workspace.roots.remove(i);
+                                        app.folders_changed(cx);
+                                    });
+                                }),
+                        )
+                    })
+            }))
+    }
+
     pub(super) fn open_folders(launcher: Entity<Self>, window: &mut Window, cx: &mut App) {
         // Enter should dismiss the dialog, not remove the first folder.
         let done = cx.focus_handle();
@@ -207,61 +267,7 @@ impl Launcher {
         window.open_dialog(cx, move |dialog, _, cx| {
             let app = launcher.read(cx);
             let live = app.sessions.values().any(|session| session.live);
-            let roots = &app.workspace.roots;
-            let list = col()
-                .id("roots")
-                .mt_3()
-                .max_h(px(260.))
-                .overflow_y_scroll()
-                .rounded_md()
-                .border_1()
-                .border_color(rgb(EDGE))
-                .bg(rgb(INK))
-                .when(roots.is_empty(), |list| {
-                    list.child(
-                        row()
-                            .h(px(88.))
-                            .justify_center()
-                            .child(icon("folder-open", MUTED))
-                            .child(muted("No folders added")),
-                    )
-                })
-                .children(roots.iter().enumerate().map(|(i, path)| {
-                    let owner = launcher.clone();
-                    let full_path = path.display().to_string();
-                    row()
-                        .id(("root", i))
-                        .h(px(60.))
-                        .px_3()
-                        .gap_3()
-                        .flex_shrink_0()
-                        .when(i > 0, |row| row.border_t_1().border_color(rgb(EDGE)))
-                        .child(icon("folder-open", BLUE).size(px(18.)))
-                        .child(
-                            col()
-                                .flex_1()
-                                .id("path")
-                                .child(text(projects::name(path)).font_weight(FontWeight::MEDIUM))
-                                .child(muted(full_path.clone()))
-                                .tooltip(project_tip(full_path.clone())),
-                        )
-                        .when(!live, |row| {
-                            row.child(
-                                Button::new(("remove", i))
-                                    .small()
-                                    .ghost()
-                                    .label("Remove")
-                                    .accessibility_label(format!("Remove {full_path}"))
-                                    .on_click(move |_, _, cx| {
-                                        owner.update(cx, |app, cx| {
-                                            app.workspace.roots.remove(i);
-                                            app.scan(cx);
-                                            app.save();
-                                        });
-                                    }),
-                            )
-                        })
-                }));
+            let list = app.folder_list(&launcher, 260.);
             let owner = launcher.clone();
             dialog
                 .centered()
@@ -1287,6 +1293,9 @@ impl Launcher {
 
 impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(step) = self.setup {
+            return self.setup_view(step, cx);
+        }
         if self.finding.is_some()
             && (self.finding != self.current_console() || self.find_console().is_none())
         {

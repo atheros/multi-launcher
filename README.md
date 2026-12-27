@@ -25,7 +25,7 @@ npm run dev
 3. Select a script to inspect its command. Double-click it or press **Ctrl+Enter** to run it in its package directory. Only run scripts from projects you trust.
 4. Use **Run → Running Scripts** to jump to a terminal. **Stop** sends Ctrl+C. **Restart** terminates the managed process tree before relaunching the script.
 
-On first launch the app looks for a Git repository enclosing the working directory. If there is none, add a folder from the File menu. Settings, folders, favorites and terminal approvals are stored in `multi-launcher/workspace.json` in your OS configuration directory. To try a folder without saving workspace changes, run `npm run dev -- "/path/to/projects"`.
+The first launch wizard suggests the Git repository enclosing the working directory. Add or remove folders there, or skip this step and use the File menu later. Existing workspaces skip setup. Settings, folders, favorites and terminal approvals are stored in `multi-launcher/workspace.json` in your OS configuration directory. To try a folder without saving workspace changes, run `npm run dev -- "/path/to/projects"`. For an isolated debug workspace, set `MULTI_LAUNCHER_DEV_CONFIG` to an empty directory.
 
 ## Files and Git
 

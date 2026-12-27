@@ -463,6 +463,14 @@ impl Launcher {
     }
 
     pub fn execute(&mut self, cmd: Command, window: &mut Window, cx: &mut Context<Self>) {
+        if self.setup.is_some()
+            && !matches!(
+                cmd,
+                Quit | Close | Hide | HideOthers | ShowAll | Minimize | FullScreen
+            )
+        {
+            return;
+        }
         const REPO: &str = "https://github.com/atheros/multi-launcher";
         match cmd {
             Hide => cx.hide(),

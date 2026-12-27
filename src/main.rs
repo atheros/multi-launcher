@@ -42,6 +42,7 @@ struct Session {
 }
 
 struct Launcher {
+    setup: Option<ui::Step>,
     menus: menus::MenuState,
     panels: menus::Panels,
     explorer: Explorer,
@@ -135,6 +136,7 @@ impl Launcher {
         };
         ui::set_font(workspace.font_size.unwrap_or(14), cx);
         let mut this = Self {
+            setup: workspace.setup_pending.then_some(ui::Step::Welcome),
             menus: menus::MenuState::new(cx),
             panels: Default::default(),
             explorer: Explorer::new(cx),
@@ -170,7 +172,9 @@ impl Launcher {
             generation: 0,
             finished: Default::default(),
         };
-        this.scan(cx);
+        if this.setup.is_none() {
+            this.scan(cx);
+        }
         this
     }
 
@@ -197,8 +201,7 @@ impl Launcher {
                                 this.workspace.roots.push(path);
                             }
                         }
-                        this.scan(cx);
-                        this.save();
+                        this.folders_changed(cx);
                     }
                     Ok(Err(err)) => this.notice = err.to_string(),
                     _ => {}
@@ -207,6 +210,14 @@ impl Launcher {
             });
         })
         .detach();
+    }
+
+    fn folders_changed(&mut self, cx: &mut Context<Self>) {
+        if self.setup.is_none() {
+            self.scan(cx);
+        }
+        self.save();
+        cx.notify();
     }
 
     fn scan(&mut self, cx: &mut Context<Self>) {
@@ -851,12 +862,6 @@ fn main() {
                             .update(cx, |app, cx| app.can_close(window, cx))
                             .unwrap_or(true)
                     });
-                    if view.read(cx).workspace.roots.is_empty() {
-                        let launcher = view.clone();
-                        window.defer(cx, move |window, cx| {
-                            Launcher::open_folders(launcher, window, cx)
-                        });
-                    }
                     cx.new(|cx| Root::new(view, window, cx))
                 },
             )
