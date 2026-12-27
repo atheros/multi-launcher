@@ -1,0 +1,361 @@
+en	pl	fr	uk	es	de	it	zh-CN	ja	ko
+Language	Język	Langue	Мова	Idioma	Sprache	Lingua	语言	言語	언어
+Welcome to Multi-Launcher	Witaj w Multi-Launcher	Bienvenue dans Multi-Launcher	Вітаємо в Multi-Launcher	Te damos la bienvenida a Multi-Launcher	Willkommen bei Multi-Launcher	Benvenuto in Multi-Launcher	欢迎使用 Multi-Launcher	Multi-Launcher へようこそ	Multi-Launcher에 오신 것을 환영합니다
+Run scripts, open terminals and review changes across your local projects in one window.	Uruchamiaj skrypty, otwieraj terminale i przeglądaj zmiany w lokalnych projektach w jednym oknie.	Exécutez des scripts, ouvrez des terminaux et examinez les modifications de vos projets locaux dans une seule fenêtre.	Запускайте скрипти, відкривайте термінали й переглядайте зміни в локальних проєктах в одному вікні.	Ejecuta scripts, abre terminales y revisa cambios en tus proyectos locales desde una sola ventana.	Skripte ausführen, Terminals öffnen und Änderungen in lokalen Projekten prüfen – alles in einem Fenster.	Esegui script, apri terminali e controlla le modifiche dei progetti locali in un’unica finestra.	在同一个窗口中运行脚本、打开终端并查看本地项目的更改。	ひとつのウィンドウでスクリプトを実行し、ターミナルを開き、ローカルプロジェクトの変更を確認できます。	하나의 창에서 스크립트를 실행하고 터미널을 열고 로컬 프로젝트의 변경 사항을 검토하세요.
+Early beta	Wczesna wersja beta	Première version bêta	Рання бета-версія	Beta inicial	Frühe Betaversion	Beta iniziale	早期测试版	初期ベータ版	초기 베타 버전
+Multi-Launcher is still in development. Expect occasional bugs and only run scripts from projects you trust.	Multi-Launcher jest nadal rozwijany. Mogą wystąpić błędy. Uruchamiaj skrypty tylko z zaufanych projektów.	Multi-Launcher est en développement et peut présenter des bugs. N’exécutez que des scripts de projets de confiance.	Розробка Multi-Launcher триває. Можливі помилки. Запускайте скрипти лише з надійних проєктів.	Multi-Launcher sigue en desarrollo y puede tener errores. Ejecuta solo scripts de proyectos de confianza.	Multi-Launcher ist noch in Entwicklung. Fehler sind möglich. Führe nur Skripte aus vertrauenswürdigen Projekten aus.	Multi-Launcher è in sviluppo e può contenere errori. Esegui solo script di progetti affidabili.	Multi-Launcher 仍在开发中，可能存在错误。请只运行来自可信项目的脚本。	Multi-Launcher は開発中のため、不具合が生じる場合があります。信頼できるプロジェクトのスクリプトのみ実行してください。	Multi-Launcher는 개발 중이며 오류가 발생할 수 있습니다. 신뢰하는 프로젝트의 스크립트만 실행하세요.
+Get started	Zaczynamy	Commencer	Почати	Empezar	Los geht’s	Inizia	开始	始める	시작하기
+Add project folders	Dodaj foldery projektów	Ajouter des dossiers de projets	Додайте теки проєктів	Añade carpetas de proyectos	Projektordner hinzufügen	Aggiungi cartelle di progetti	添加项目文件夹	プロジェクトフォルダーを追加	프로젝트 폴더 추가
+Choose one or more folders. We’ll look inside for Git repositories and packages. You can change these later in the File menu.	Wybierz foldery, w których mamy szukać repozytoriów Git i pakietów. Listę możesz później zmienić w menu Plik.	Choisissez les dossiers où rechercher les dépôts Git et les paquets. Vous pourrez les modifier dans le menu Fichier.	Виберіть одну або кілька тек для пошуку репозиторіїв Git і пакетів. Список можна змінити в меню «Файл».	Elige una o varias carpetas para buscar repositorios Git y paquetes. Puedes cambiarlas en el menú Archivo.	Wähle Ordner für die Suche nach Git-Repositories und Paketen. Du kannst sie später im Menü Datei ändern.	Scegli una o più cartelle in cui cercare repository Git e pacchetti. Puoi cambiarle dal menu File.	请选择一个或多个文件夹以查找 Git 仓库和软件包。之后可以在“文件”菜单中更改。	Git リポジトリとパッケージを検索するフォルダーを選択します。後で「ファイル」メニューから変更できます。	Git 저장소와 패키지를 검색할 폴더를 하나 이상 선택하세요. 나중에 파일 메뉴에서 변경할 수 있습니다.
+Add folders	Dodaj foldery	Ajouter des dossiers	Додати теки	Añadir carpetas	Ordner hinzufügen	Aggiungi cartelle	添加文件夹	フォルダーを追加	폴더 추가
+Back	Wstecz	Retour	Назад	Atrás	Zurück	Indietro	返回	戻る	뒤로
+Skip for now	Pomiń na razie	Passer cette étape	Пропустити	Omitir por ahora	Überspringen	Salta per ora	暂时跳过	今はスキップ	지금 건너뛰기
+Continue	Dalej	Continuer	Далі	Continuar	Weiter	Continua	继续	次へ	계속
+Before you use Git	Zanim użyjesz Git	Avant d’utiliser Git	Перш ніж почати роботу з Git	Antes de usar Git	Vor der Verwendung von Git	Prima di usare Git	使用 Git 前请注意	Git を使う前に	Git을 사용하기 전에
+Git tools are still in development. Staging, committing and pushing affect your actual repositories.	Narzędzia Git są nadal rozwijane. Dodawanie do indeksu, zatwierdzanie i wysyłanie zmian wpływa na Twoje repozytoria.	Les outils Git sont en développement. L’indexation, les commits et les envois modifient vos dépôts réels.	Інструменти Git ще розробляються. Індексація, коміти й надсилання змін впливають на ваші реальні репозиторії.	Las herramientas de Git siguen en desarrollo. Preparar, confirmar y enviar cambios afecta a tus repositorios reales.	Die Git-Werkzeuge sind noch in Entwicklung. Staging, Commits und Pushes wirken sich auf deine echten Repositories aus.	Gli strumenti Git sono in sviluppo. Staging, commit e push modificano i tuoi repository reali.	Git 工具仍在开发中。暂存、提交和推送会影响实际仓库。	Git 機能は開発中です。ステージ、コミット、プッシュは実際のリポジトリに反映されます。	Git 도구는 아직 개발 중입니다. 스테이징, 커밋, 푸시는 실제 저장소에 영향을 줍니다.
+No Git conflict resolution yet	Brak narzędzi do rozwiązywania konfliktów Git	Résolution des conflits Git indisponible	Вирішення конфліктів Git ще недоступне	Aún no se pueden resolver conflictos de Git	Noch keine Lösung für Git-Konflikte integriert	Risoluzione dei conflitti Git non disponibile	暂不支持解决 Git 冲突	Git の競合解決は未対応です	Git 충돌 해결 기능 미지원
+If Git reports a conflict, resolve it in your editor or terminal before continuing here.	Jeśli Git zgłosi konflikt, rozwiąż go w edytorze lub terminalu, zanim wrócisz do pracy w aplikacji.	Si Git signale un conflit, résolvez-le dans votre éditeur ou terminal avant de continuer ici.	Якщо Git повідомить про конфлікт, вирішіть його в редакторі чи терміналі, перш ніж продовжувати тут.	Si Git indica un conflicto, resuélvelo en tu editor o terminal antes de continuar aquí.	Falls Git einen Konflikt meldet, löse ihn im Editor oder Terminal, bevor du hier fortfährst.	Se Git segnala un conflitto, risolvilo nell’editor o nel terminale prima di continuare qui.	如果 Git 报告冲突，请先在编辑器或终端中解决，再回到这里继续。	Git で競合が発生した場合は、エディターやターミナルで解決してから続けてください。	Git 충돌이 발생하면 편집기나 터미널에서 해결한 후 여기에서 계속하세요.
+Open workspace	Otwórz obszar roboczy	Ouvrir l’espace de travail	Відкрити робочий простір	Abrir espacio de trabajo	Arbeitsbereich öffnen	Apri area di lavoro	打开工作区	ワークスペースを開く	작업 공간 열기
+No folders added	Nie dodano folderów	Aucun dossier ajouté	Тек ще немає	Sin carpetas	Keine Ordner hinzugefügt	Nessuna cartella aggiunta	尚未添加文件夹	フォルダー未追加	추가한 폴더 없음
+Remove	Usuń	Retirer	Вилучити	Quitar	Entfernen	Rimuovi	移除	削除	제거
+Settings	Ustawienia	Paramètres	Налаштування	Ajustes	Einstellungen	Impostazioni	设置	設定	설정
+Editor executable or full path	Polecenie edytora lub pełna ścieżka	Exécutable de l’éditeur ou chemin complet	Програма редактора або повний шлях	Ejecutable del editor o ruta completa	Editorprogramm oder vollständiger Pfad	Eseguibile dell’editor o percorso completo	编辑器程序或完整路径	エディターの実行ファイルまたはフルパス	편집기 실행 파일 또는 전체 경로
+Terminal font size (9–32 px)	Rozmiar czcionki terminala (9–32 px)	Taille du texte du terminal (9–32 px)	Розмір шрифту термінала (9–32 пкс)	Tamaño de letra del terminal (9–32 px)	Terminalschriftgröße (9–32 px)	Dimensione testo terminale (9–32 px)	终端字号 (9–32 px)	ターミナルの文字サイズ (9–32 px)	터미널 글꼴 크기 (9–32 px)
+Autosave after 1 second of inactivity	Zapisuj po sekundzie bezczynności	Enregistrer après une seconde d’inactivité	Зберігати через секунду бездіяльності	Guardar tras un segundo de inactividad	Nach einer Sekunde Inaktivität speichern	Salva dopo un secondo di inattività	空闲 1 秒后自动保存	操作のない状態が1秒続くと自動保存	1초 동안 입력이 없으면 자동 저장
+Show All projects on startup	Pokaż wszystkie projekty przy starcie	Afficher tous les projets au démarrage	Показувати всі проєкти під час запуску	Mostrar todos los proyectos al iniciar	Beim Start alle Projekte anzeigen	Mostra tutti i progetti all’avvio	启动时显示所有项目	起動時にすべてのプロジェクトを表示	시작할 때 모든 프로젝트 표시
+Cancel	Anuluj	Annuler	Скасувати	Cancelar	Abbrechen	Annulla	取消	キャンセル	취소
+Save	Zapisz	Enregistrer	Зберегти	Guardar	Speichern	Salva	保存	保存	저장
+Enter a size from 9 to 32.	Podaj rozmiar od 9 do 32.	Saisissez une taille de 9 à 32.	Введіть розмір від 9 до 32.	Elige un tamaño de 9 a 32.	Größe von 9 bis 32 eingeben.	Inserisci una dimensione da 9 a 32.	请输入 9 到 32 之间的值。	9～32 の値を入力してください。	9~32 사이의 값을 입력하세요.
+File	Plik	Fichier	Файл	Archivo	Datei	File	文件	ファイル	파일
+Edit	Edycja	Édition	Зміни	Editar	Bearbeiten	Modifica	编辑	編集	편집
+View	Widok	Affichage	Вигляд	Ver	Ansicht	Visualizza	视图	表示	보기
+Project	Projekt	Projet	Проєкт	Proyecto	Projekt	Progetto	项目	プロジェクト	프로젝트
+Run	Uruchom	Exécuter	Запуск	Ejecutar	Ausführen	Esegui	运行	実行	실행
+Window	Okno	Fenêtre	Вікно	Ventana	Fenster	Finestra	窗口	ウインドウ	창
+Help	Pomoc	Aide	Довідка	Ayuda	Hilfe	Aiuto	帮助	ヘルプ	도움말
+About Multi-Launcher	O Multi-Launcher	À propos de Multi-Launcher	Про Multi-Launcher	Acerca de Multi-Launcher	Über Multi-Launcher	Informazioni su Multi-Launcher	关于 Multi-Launcher	Multi-Launcher について	Multi-Launcher 정보
+Hide Multi-Launcher	Ukryj Multi-Launcher	Masquer Multi-Launcher	Сховати Multi-Launcher	Ocultar Multi-Launcher	Multi-Launcher ausblenden	Nascondi Multi-Launcher	隐藏 Multi-Launcher	Multi-Launcher を隠す	Multi-Launcher 가리기
+Hide Others	Ukryj pozostałe	Masquer les autres	Сховати інші	Ocultar el resto	Andere ausblenden	Nascondi altre	隐藏其他	ほかを隠す	기타 가리기
+Show All	Pokaż wszystkie	Tout afficher	Показати всі	Mostrar todo	Alle einblenden	Mostra tutto	全部显示	すべて表示	모두 보기
+Quit Multi-Launcher	Zakończ Multi-Launcher	Quitter Multi-Launcher	Вийти з Multi-Launcher	Salir de Multi-Launcher	Multi-Launcher beenden	Esci da Multi-Launcher	退出 Multi-Launcher	Multi-Launcher を終了	Multi-Launcher 종료
+Add Project Folder	Dodaj folder projektów	Ajouter un dossier de projets	Додати теку проєктів	Añadir carpeta de proyectos	Projektordner hinzufügen	Aggiungi cartella progetti	添加项目文件夹	プロジェクトフォルダーを追加	프로젝트 폴더 추가
+Manage Project Folders	Zarządzaj folderami projektów	Gérer les dossiers de projets	Керувати теками проєктів	Gestionar carpetas de proyectos	Projektordner verwalten	Gestisci cartelle progetti	管理项目文件夹	プロジェクトフォルダーを管理	프로젝트 폴더 관리
+Rescan Projects	Skanuj projekty ponownie	Réanalyser les projets	Пересканувати проєкти	Volver a buscar proyectos	Projekte neu einlesen	Rileva di nuovo i progetti	重新扫描项目	プロジェクトを再スキャン	프로젝트 다시 검색
+Save File	Zapisz plik	Enregistrer le fichier	Зберегти файл	Guardar archivo	Datei speichern	Salva file	保存文件	ファイルを保存	파일 저장
+Close Window	Zamknij okno	Fermer la fenêtre	Закрити вікно	Cerrar ventana	Fenster schließen	Chiudi finestra	关闭窗口	ウインドウを閉じる	창 닫기
+Exit	Zakończ	Quitter	Вийти	Salir	Beenden	Esci	退出	終了	종료
+Undo	Cofnij	Annuler	Скасувати дію	Deshacer	Rückgängig	Annulla	撤销	取り消す	실행 취소
+Redo	Ponów	Rétablir	Повторити	Rehacer	Wiederholen	Ripeti	重做	やり直す	다시 실행
+Cut	Wytnij	Couper	Вирізати	Cortar	Ausschneiden	Taglia	剪切	切り取り	잘라내기
+Copy	Kopiuj	Copier	Копіювати	Copiar	Kopieren	Copia	复制	コピー	복사
+Paste	Wklej	Coller	Вставити	Pegar	Einfügen	Incolla	粘贴	ペースト	붙여넣기
+Select All	Zaznacz wszystko	Tout sélectionner	Вибрати все	Seleccionar todo	Alles auswählen	Seleziona tutto	全选	すべて選択	모두 선택
+Find Project	Znajdź projekt	Rechercher un projet	Знайти проєкт	Buscar proyecto	Projekt suchen	Cerca progetto	查找项目	プロジェクトを検索	프로젝트 찾기
+Find in Terminal	Znajdź w terminalu	Rechercher dans le terminal	Знайти в терміналі	Buscar en el terminal	Im Terminal suchen	Cerca nel terminale	在终端中查找	ターミナル内を検索	터미널에서 찾기
+Terminals	Terminale	Terminaux	Термінали	Terminales	Terminals	Terminali	终端	ターミナル	터미널
+New Terminal	Nowy terminal	Nouveau terminal	Новий термінал	Nuevo terminal	Neues Terminal	Nuovo terminale	新建终端	新規ターミナル	새 터미널
+Favorites	Ulubione	Favoris	Обрані	Favoritos	Favoriten	Preferiti	收藏	お気に入り	즐겨찾기
+Running Projects	Uruchomione projekty	Projets en cours	Активні проєкти	Proyectos activos	Laufende Projekte	Progetti attivi	运行中的项目	実行中のプロジェクト	실행 중인 프로젝트
+All Projects	Wszystkie projekty	Tous les projets	Усі проєкти	Todos los proyectos	Alle Projekte	Tutti i progetti	所有项目	全プロジェクト	모든 프로젝트
+Flat List	Lista płaska	Liste simple	Плоский список	Lista plana	Flache Liste	Elenco semplice	平铺列表	フラットリスト	단순 목록
+Tree	Drzewo	Arborescence	Дерево	Árbol	Baum	Albero	树状视图	ツリー	트리
+Show Projects Sidebar	Pokaż panel projektów	Afficher le volet des projets	Показати панель проєктів	Mostrar panel de proyectos	Projektleiste anzeigen	Mostra pannello progetti	显示项目侧栏	プロジェクトサイドバーを表示	프로젝트 사이드바 표시
+Show Tools Sidebar	Pokaż panel narzędzi	Afficher le volet des outils	Показати панель інструментів	Mostrar panel de herramientas	Werkzeugleiste anzeigen	Mostra pannello strumenti	显示工具侧栏	ツールサイドバーを表示	도구 사이드바 표시
+Restore Panels	Przywróć panele	Rétablir les volets	Відновити панелі	Restaurar paneles	Bereiche wiederherstellen	Ripristina pannelli	恢复面板	パネルを復元	패널 복원
+Maximize Content	Powiększ zawartość	Agrandir le contenu	Розгорнути вміст	Maximizar contenido	Inhalt maximieren	Espandi contenuto	最大化内容	コンテンツを最大化	콘텐츠 최대화
+Zoom In	Powiększ	Zoom avant	Збільшити	Ampliar	Vergrößern	Ingrandisci	放大	拡大	확대
+Zoom Out	Pomniejsz	Zoom arrière	Зменшити	Reducir	Verkleinern	Riduci	缩小	縮小	축소
+Actual Size	Rozmiar rzeczywisty	Taille réelle	Справжній розмір	Tamaño real	Originalgröße	Dimensioni reali	实际大小	実際のサイズ	실제 크기
+Toggle Full Screen	Przełącz pełny ekran	Basculer en plein écran	На весь екран	Alternar pantalla completa	Vollbild umschalten	Attiva/disattiva schermo intero	切换全屏	フルスクリーン切替	전체 화면 전환
+Remove from Favorites	Usuń z ulubionych	Retirer des favoris	Вилучити з обраних	Quitar de favoritos	Aus Favoriten entfernen	Rimuovi dai preferiti	取消收藏	お気に入りから削除	즐겨찾기에서 제거
+Add to Favorites	Dodaj do ulubionych	Ajouter aux favoris	Додати до обраних	Añadir a favoritos	Zu Favoriten hinzufügen	Aggiungi ai preferiti	添加到收藏	お気に入りに追加	즐겨찾기에 추가
+Open in Finder	Otwórz w Finderze	Ouvrir dans le Finder	Відкрити у Finder	Abrir en Finder	Im Finder öffnen	Apri nel Finder	在访达中打开	Finder で開く	Finder에서 열기
+Open in File Explorer	Otwórz w Eksploratorze plików	Ouvrir dans l’Explorateur	Відкрити у Провіднику	Abrir en el Explorador	Im Explorer öffnen	Apri in Esplora file	在文件资源管理器中打开	エクスプローラーで開く	파일 탐색기에서 열기
+Open Folder	Otwórz folder	Ouvrir le dossier	Відкрити теку	Abrir carpeta	Ordner öffnen	Apri cartella	打开文件夹	フォルダーを開く	폴더 열기
+Open in Terminal	Otwórz w terminalu	Ouvrir dans un terminal	Відкрити в терміналі	Abrir en el terminal	Im Terminal öffnen	Apri nel terminale	在终端中打开	ターミナルで開く	터미널에서 열기
+Open in Editor	Otwórz w edytorze	Ouvrir dans l’éditeur	Відкрити в редакторі	Abrir en el editor	Im Editor öffnen	Apri nell’editor	在编辑器中打开	エディターで開く	편집기에서 열기
+Copy Project Path	Kopiuj ścieżkę projektu	Copier le chemin du projet	Копіювати шлях проєкту	Copiar ruta del proyecto	Projektpfad kopieren	Copia percorso progetto	复制项目路径	プロジェクトのパスをコピー	프로젝트 경로 복사
+Copy Repository Path	Kopiuj ścieżkę repozytorium	Copier le chemin du dépôt	Копіювати шлях репозиторію	Copiar ruta del repositorio	Repository-Pfad kopieren	Copia percorso repository	复制仓库路径	リポジトリのパスをコピー	저장소 경로 복사
+Open on GitHub	Otwórz na GitHubie	Ouvrir sur GitHub	Відкрити на GitHub	Abrir en GitHub	Auf GitHub öffnen	Apri su GitHub	在 GitHub 上打开	GitHub で開く	GitHub에서 열기
+Copy GitHub URL	Kopiuj adres GitHub	Copier l’URL GitHub	Копіювати URL GitHub	Copiar URL de GitHub	GitHub-URL kopieren	Copia URL GitHub	复制 GitHub 链接	GitHub URL をコピー	GitHub URL 복사
+Refresh Scripts	Odśwież skrypty	Actualiser les scripts	Оновити скрипти	Actualizar scripts	Skripte aktualisieren	Aggiorna script	刷新脚本	スクリプトを更新	스크립트 새로 고침
+Show All Running	Pokaż wszystkie uruchomione	Afficher tous les scripts actifs	Показати всі активні	Ver todos los activos	Alle laufenden anzeigen	Mostra tutti gli attivi	显示所有运行项	実行中の項目を表示	실행 중인 항목 모두 표시
+Run Script	Uruchom skrypt	Exécuter le script	Запустити скрипт	Ejecutar script	Skript ausführen	Esegui script	运行脚本	スクリプトを実行	스크립트 실행
+Restart Script	Uruchom skrypt ponownie	Relancer le script	Перезапустити скрипт	Reiniciar script	Skript neu starten	Riavvia script	重启脚本	スクリプトを再実行	스크립트 다시 시작
+Stop Script	Zatrzymaj skrypt	Arrêter le script	Зупинити скрипт	Detener script	Skript stoppen	Ferma script	停止脚本	スクリプトを停止	스크립트 중지
+Running Scripts	Uruchomione skrypty	Scripts en cours	Активні скрипти	Scripts activos	Laufende Skripte	Script attivi	运行中的脚本	実行中のスクリプト	실행 중인 스크립트
+Stop All Scripts	Zatrzymaj wszystkie skrypty	Arrêter tous les scripts	Зупинити всі скрипти	Detener todos los scripts	Alle Skripte stoppen	Ferma tutti gli script	停止所有脚本	全スクリプトを停止	모든 스크립트 중지
+Force Kill Script	Wymuś zakończenie skryptu	Forcer l’arrêt du script	Примусово завершити скрипт	Forzar fin del script	Skript zwangsweise beenden	Forza arresto script	强制结束脚本	スクリプトを強制終了	스크립트 강제 종료
+Minimize	Minimalizuj	Réduire	Згорнути	Minimizar	Minimieren	Riduci a icona	最小化	最小化	최소화
+Zoom	Powiększenie	Zoom	Масштаб	Zoom	Zoom	Zoom	缩放	拡大・縮小	확대/축소
+Bring All to Front	Przenieś wszystko na wierzch	Tout ramener au premier plan	Усі на передній план	Traer todo al frente	Alle nach vorne	Porta tutto in primo piano	全部置于顶层	すべて手前に移動	모두 앞으로 가져오기
+Multi-Launcher Help	Pomoc Multi-Launcher	Aide de Multi-Launcher	Довідка Multi-Launcher	Ayuda de Multi-Launcher	Multi-Launcher-Hilfe	Guida Multi-Launcher	Multi-Launcher 帮助	Multi-Launcher ヘルプ	Multi-Launcher 도움말
+Keyboard Shortcuts	Skróty klawiaturowe	Raccourcis clavier	Сполучення клавіш	Atajos de teclado	Tastenkürzel	Scorciatoie da tastiera	键盘快捷键	キーボードショートカット	키보드 단축키
+Open GitHub Repository	Otwórz repozytorium GitHub	Ouvrir le dépôt GitHub	Відкрити репозиторій GitHub	Abrir repositorio en GitHub	GitHub-Repository öffnen	Apri repository GitHub	打开 GitHub 仓库	GitHub リポジトリを開く	GitHub 저장소 열기
+Report an Issue	Zgłoś problem	Signaler un problème	Повідомити про проблему	Informar de un problema	Problem melden	Segnala un problema	报告问题	問題を報告	문제 신고
+Show Logs	Pokaż dziennik	Afficher les journaux	Показати журнал	Mostrar registros	Protokolle anzeigen	Mostra registri	显示日志	ログを表示	로그 표시
+Session Logs	Dziennik sesji	Journal de session	Журнал сеансу	Registro de sesión	Sitzungsprotokoll	Registro sessione	会话日志	セッションログ	세션 로그
+Projects	Projekty	Projets	Проєкти	Proyectos	Projekte	Progetti	项目	プロジェクト	프로젝트
+Running	Aktywne	En cours	Активні	Activos	Aktiv	Attivi	运行中	実行中	실행 중
+All	Wszystkie	Tous	Усі	Todos	Alle	Tutti	全部	すべて	전체
+Project folders	Foldery projektów	Dossiers de projets	Теки проєктів	Carpetas de proyectos	Projektordner	Cartelle progetti	项目文件夹	プロジェクトフォルダー	프로젝트 폴더
+Multi Launcher scans these folders and their subfolders for Git repositories.	Aplikacja szuka repozytoriów Git w tych folderach i ich podfolderach.	La recherche de dépôts Git inclut tous les sous-dossiers.	Пошук репозиторіїв Git охоплює ці теки та підтеки.	Se buscan repositorios Git en estas carpetas y subcarpetas.	Die Suche nach Git-Repositories umfasst alle Unterordner.	La ricerca di repository Git include le sottocartelle.	扫描这些文件夹及其子文件夹中的 Git 仓库。	サブフォルダーも含めて Git リポジトリを検索します。	이 폴더와 하위 폴더에서 Git 저장소를 검색합니다.
+Stop running scripts before removing folders.	Przed usunięciem folderów zatrzymaj skrypty.	Arrêtez les scripts avant de retirer des dossiers.	Зупиніть скрипти перед вилученням тек.	Detén los scripts antes de quitar carpetas.	Vor dem Entfernen von Ordnern Skripte stoppen.	Ferma gli script prima di rimuovere cartelle.	请先停止脚本再移除文件夹。	フォルダーを削除する前にスクリプトを停止してください。	폴더를 제거하기 전에 스크립트를 중지하세요.
+Add folder	Dodaj folder	Ajouter un dossier	Додати теку	Añadir carpeta	Ordner hinzufügen	Aggiungi cartella	添加文件夹	フォルダーを追加	폴더 추가
+Done	Gotowe	Terminé	Готово	Listo	Fertig	Fine	完成	完了	완료
+Folder	Folder	Dossier	Тека	Carpeta	Ordner	Cartella	文件夹	フォルダー	폴더
+In Favorites	W ulubionych	Dans les favoris	В обраних	En favoritos	In Favoriten	Nei preferiti	已收藏	お気に入りに登録済み	즐겨찾는 항목
+Git · Uncommitted changes or untracked files	Git · Niezatwierdzone zmiany lub nieśledzone pliki	Git · Modifications non validées ou fichiers non suivis	Git · Незбережені зміни або невідстежувані файли	Git · Cambios sin confirmar o archivos sin seguimiento	Git · Offene Änderungen oder unverfolgte Dateien	Git · Modifiche non registrate o file non tracciati	Git · 未提交的更改或未跟踪的文件	Git · 未コミットの変更または未追跡ファイル	Git · 커밋하지 않은 변경 또는 추적되지 않는 파일
+Git · Clean working tree	Git · Brak zmian	Git · Arbre propre	Git · Без змін	Git · Sin cambios	Git · Keine Änderungen	Git · Nessuna modifica	Git · 工作区干净	Git · 変更なし	Git · 변경 없음
+Git · Status unavailable	Git · Stan niedostępny	Git · État indisponible	Git · Стан невідомий	Git · Estado no disponible	Git · Status unbekannt	Git · Stato non disponibile	Git · 状态不可用	Git · 状態不明	Git · 상태 확인 불가
+Git · Checking status	Git · Sprawdzanie stanu	Git · Vérification	Git · Перевірка стану	Git · Comprobando estado	Git · Status wird geprüft	Git · Verifica stato	Git · 正在检查状态	Git · 状態を確認中	Git · 상태 확인 중
+Idle · No scripts running	Brak aktywnych skryptów	Aucun script en cours	Немає активних скриптів	Sin scripts activos	Keine laufenden Skripte	Nessuno script attivo	没有运行中的脚本	実行中のスクリプトなし	실행 중인 스크립트 없음
+Copy Path	Kopiuj ścieżkę	Copier le chemin	Копіювати шлях	Copiar ruta	Pfad kopieren	Copia percorso	复制路径	パスをコピー	경로 복사
+Open Git repository folder	Otwórz folder repozytorium	Ouvrir le dossier du dépôt	Відкрити теку репозиторію	Abrir carpeta del repositorio	Repository-Ordner öffnen	Apri cartella repository	打开仓库文件夹	リポジトリフォルダーを開く	저장소 폴더 열기
+Scanning	Skanowanie	Analyse	Сканування	Buscando	Suche läuft	Scansione	正在扫描	スキャン中	검색 중
+Scanning folders	Skanowanie folderów	Analyse des dossiers	Сканування тек	Buscando en carpetas	Ordnersuche läuft	Scansione cartelle	正在扫描文件夹	フォルダーをスキャン中	폴더 검색 중
+Project options	Opcje projektów	Options des projets	Параметри проєктів	Opciones del proyecto	Projektoptionen	Opzioni progetti	项目选项	プロジェクト設定	프로젝트 옵션
+Find a project by name or path	Znajdź projekt po nazwie lub ścieżce	Rechercher par nom ou chemin	Пошук за назвою чи шляхом	Buscar por nombre o ruta	Nach Name oder Pfad suchen	Cerca per nome o percorso	按名称或路径查找项目	名前またはパスで検索	이름 또는 경로로 검색
+No matching projects	Brak pasujących projektów	Aucun projet correspondant	Збігів немає	Sin coincidencias	Keine passenden Projekte	Nessun risultato	没有匹配的项目	一致するプロジェクトなし	일치하는 프로젝트 없음
+Open All to star your favorite projects	Dodaj ulubione w karcie Wszystkie	Ajoutez des favoris dans Tous	Додайте обрані на вкладці «Усі»	Añade favoritos en Todos	Favoriten unter „Alle“ markieren	Aggiungi preferiti in Tutti	在“全部”中收藏项目	「すべて」で星を付けてください	전체에서 즐겨찾기를 추가하세요
+No projects found	Nie znaleziono projektów	Aucun projet trouvé	Проєктів не знайдено	No se encontraron proyectos	Keine Projekte gefunden	Nessun progetto trovato	未找到项目	プロジェクトが見つかりません	프로젝트 없음
+Scripts	Skrypty	Scripts	Скрипти	Scripts	Skripte	Script	脚本	スクリプト	스크립트
+Loading scripts	Wczytywanie skryptów	Chargement des scripts	Завантаження скриптів	Cargando scripts	Skripte werden geladen	Caricamento script	正在加载脚本	スクリプトを読み込み中	스크립트 로드 중
+No package scripts	Brak skryptów w pakiecie	Aucun script dans le paquet	Пакет без скриптів	Paquete sin scripts	Keine Paketskripte	Nessuno script nel pacchetto	此包没有脚本	パッケージにスクリプトなし	패키지에 스크립트 없음
+Restart	Uruchom ponownie	Relancer	Перезапустити	Reiniciar	Neu starten	Riavvia	重启	再実行	다시 시작
+Stop	Zatrzymaj	Arrêter	Зупинити	Detener	Stoppen	Ferma	停止	停止	중지
+Copy Run Command	Kopiuj polecenie uruchomienia	Copier la commande	Копіювати команду	Copiar comando	Befehl kopieren	Copia comando	复制运行命令	実行コマンドをコピー	실행 명령 복사
+Copy Script Definition	Kopiuj definicję skryptu	Copier la définition du script	Копіювати визначення скрипту	Copiar definición del script	Skriptdefinition kopieren	Copia definizione script	复制脚本定义	スクリプト定義をコピー	스크립트 정의 복사
+Force Kill	Wymuś zakończenie	Forcer l’arrêt	Примусово завершити	Forzar cierre	Beenden erzwingen	Forza arresto	强制结束	強制終了	강제 종료
+Find	Znajdź	Rechercher	Знайти	Buscar	Suchen	Cerca	查找	検索	찾기
+Clear Terminal	Wyczyść terminal	Effacer le terminal	Очистити термінал	Limpiar terminal	Terminal leeren	Pulisci terminale	清空终端	ターミナルをクリア	터미널 지우기
+Choose a package with scripts	Wybierz pakiet ze skryptami	Choisissez un paquet avec des scripts	Виберіть пакет зі скриптами	Selecciona un paquete con scripts	Paket mit Skripten wählen	Scegli un pacchetto con script	选择有脚本的软件包	スクリプトのあるパッケージを選択	스크립트가 있는 패키지 선택
+Expand a repository to see its packages.	Rozwiń repozytorium, aby zobaczyć pakiety.	Développez un dépôt pour voir ses paquets.	Розгорніть репозиторій для перегляду пакетів.	Despliega un repositorio para ver sus paquetes.	Repository aufklappen, um Pakete anzuzeigen.	Espandi un repository per vedere i pacchetti.	展开仓库以查看软件包。	リポジトリを展開するとパッケージが表示されます。	저장소를 펼쳐 패키지를 확인하세요.
+Run again	Uruchom ponownie	Relancer	Запустити знову	Volver a ejecutar	Erneut ausführen	Esegui ancora	重新运行	再実行	다시 실행
+Maximize terminal	Powiększ terminal	Agrandir le terminal	Розгорнути термінал	Maximizar terminal	Terminal maximieren	Espandi terminale	最大化终端	ターミナルを最大化	터미널 최대화
+Branch	Gałąź	Branche	Гілка	Rama	Branch	Ramo	分支	ブランチ	브랜치
+Files	Pliki	Fichiers	Файли	Archivos	Dateien	File	文件	ファイル	파일
+Lines	Wiersze	Lignes	Рядки	Líneas	Zeilen	Righe	行	行	줄
+Git unavailable	Git niedostępny	Git indisponible	Git недоступний	Git no disponible	Git nicht verfügbar	Git non disponibile	Git 不可用	Git 利用不可	Git 사용 불가
+Checking Git	Sprawdzanie Git	Vérification de Git	Перевірка Git	Comprobando Git	Git wird geprüft	Verifica Git	正在检查 Git	Git を確認中	Git 확인 중
+Fetch upstream changes	Pobierz zmiany ze zdalnej gałęzi	Récupérer les changements distants	Отримати віддалені зміни	Obtener cambios remotos	Remote-Änderungen abrufen	Recupera modifiche remote	获取上游更改	上流の変更を取得	업스트림 변경 가져오기
+Pull · Fast-forward only	Pull · Tylko fast-forward	Pull · Avance rapide uniquement	Pull · Лише fast-forward	Pull · Solo avance rápido	Pull · Nur Fast-Forward	Pull · Solo fast-forward	拉取 · 仅限快进	プル · 早送りのみ	풀 · 빨리 감기만
+Push committed changes to upstream	Wyślij zatwierdzone zmiany	Envoyer les commits en amont	Надіслати коміти	Enviar cambios confirmados	Commits hochladen	Invia i commit	推送已提交的更改	コミットを上流にプッシュ	커밋한 변경 푸시
+Requires a branch with an upstream	Wymagana gałąź śledząca	Branche amont requise	Потрібна віддалена гілка	Requiere rama de seguimiento	Upstream-Branch erforderlich	Necessario ramo upstream	需要上游分支	上流ブランチが必要です	업스트림 브랜치 필요
+Toggle Git console	Przełącz konsolę Git	Afficher ou masquer la console Git	Перемкнути консоль Git	Alternar consola Git	Git-Konsole umschalten	Mostra/nascondi console Git	切换 Git 控制台	Git コンソールを切り替え	Git 콘솔 전환
+Close Git console	Zamknij konsolę Git	Fermer la console Git	Закрити консоль Git	Cerrar consola Git	Git-Konsole schließen	Chiudi console Git	关闭 Git 控制台	Git コンソールを閉じる	Git 콘솔 닫기
+No Git operations yet.	Brak operacji Git.	Aucune opération Git.	Операцій Git ще немає.	Sin operaciones Git.	Noch keine Git-Vorgänge.	Nessuna operazione Git.	暂无 Git 操作。	Git 操作はまだありません。	Git 작업 없음.
+Finding Git repositories	Wyszukiwanie repozytoriów Git	Recherche de dépôts Git	Пошук репозиторіїв Git	Buscando repositorios Git	Git-Repositories suchen	Ricerca repository Git	正在查找 Git 仓库	Git リポジトリを検索中	Git 저장소 검색 중
+Add a folder to find projects	Dodaj folder, aby znaleźć projekty	Ajoutez un dossier pour trouver des projets	Додайте теку для пошуку проєктів	Añade una carpeta para buscar proyectos	Ordner zur Projektsuche hinzufügen	Aggiungi una cartella per cercare progetti	添加文件夹以查找项目	フォルダーを追加してプロジェクトを検索	폴더를 추가하여 프로젝트 검색
+No activity yet	Brak aktywności	Aucune activité	Ще немає дій	Sin actividad	Noch keine Aktivität	Nessuna attività	暂无活动	履歴なし	활동 없음
+Previous match	Poprzedni wynik	Résultat précédent	Попередній збіг	Anterior	Vorheriger Treffer	Precedente	上一个	前の一致	이전 결과
+Next match	Następny wynik	Résultat suivant	Наступний збіг	Siguiente	Nächster Treffer	Successivo	下一个	次の一致	다음 결과
+Close search	Zamknij wyszukiwanie	Fermer la recherche	Закрити пошук	Cerrar búsqueda	Suche schließen	Chiudi ricerca	关闭搜索	検索を閉じる	검색 닫기
+{} repositories  ·  {} subprojects	Repozytoria: {}  ·  Podprojekty: {}	Dépôts : {}  ·  Sous-projets : {}	Репозиторії: {}  ·  Підпроєкти: {}	Repositorios: {}  ·  Subproyectos: {}	Repositories: {}  ·  Teilprojekte: {}	Repository: {}  ·  Sottoprogetti: {}	仓库 {}  ·  子项目 {}	リポジトリ {}  ·  サブプロジェクト {}	저장소 {}  ·  하위 프로젝트 {}
+{} running	Aktywne: {}	En cours : {}	Активні: {}	Activos: {}	Aktiv: {}	Attivi: {}	运行中 {}	実行中 {}	실행 중 {}
+Changes	Zmiany	Modifications	Зміни	Cambios	Änderungen	Modifiche	更改	変更	변경
+Refresh repository files	Odśwież pliki	Actualiser les fichiers	Оновити файли	Actualizar archivos	Dateien aktualisieren	Aggiorna file	刷新文件	ファイルを更新	파일 새로 고침
+Refresh Git changes	Odśwież zmiany Git	Actualiser les modifications Git	Оновити зміни Git	Actualizar cambios Git	Git-Änderungen aktualisieren	Aggiorna modifiche Git	刷新 Git 更改	Git の変更を更新	Git 변경 새로 고침
+Loading files	Wczytywanie plików	Chargement des fichiers	Завантаження файлів	Cargando archivos	Dateien werden geladen	Caricamento file	正在加载文件	ファイルを読み込み中	파일 로드 중
+No files	Brak plików	Aucun fichier	Немає файлів	Sin archivos	Keine Dateien	Nessun file	没有文件	ファイルなし	파일 없음
+Commit message	Opis zmian	Message de commit	Повідомлення коміту	Mensaje del commit	Commit-Nachricht	Messaggio di commit	提交信息	コミットメッセージ	커밋 메시지
+Resolve conflicts or unsupported paths in Git first	Najpierw rozwiąż konflikty lub popraw ścieżki w Git	Résolvez les conflits ou chemins non pris en charge dans Git	Спершу усуньте конфлікти або непідтримувані шляхи в Git	Resuelve los conflictos o rutas incompatibles en Git	Zuerst Konflikte oder ungültige Pfade in Git beheben	Risolvi conflitti o percorsi non supportati in Git	请先在 Git 中解决冲突或路径问题	先に Git で競合や未対応のパスを解決してください	먼저 Git에서 충돌이나 지원되지 않는 경로를 해결하세요
+Git operation in progress	Trwa operacja Git	Opération Git en cours	Виконується операція Git	Operación Git en curso	Git-Vorgang läuft	Operazione Git in corso	Git 操作进行中	Git 操作中	Git 작업 중
+Check a file to stage it first	Najpierw zaznacz plik, aby dodać go do indeksu	Cochez un fichier pour l’indexer	Позначте файл для індексації	Marca un archivo para prepararlo	Zuerst eine Datei zum Vormerken auswählen	Seleziona un file per lo staging	请先勾选文件以暂存	まずファイルを選択してステージしてください	먼저 파일을 선택하여 스테이징하세요
+Enter a commit message	Wpisz opis zmian	Saisissez un message de commit	Введіть повідомлення коміту	Escribe un mensaje de commit	Commit-Nachricht eingeben	Inserisci un messaggio di commit	输入提交信息	コミットメッセージを入力	커밋 메시지 입력
+Commit	Zatwierdź	Commit	Коміт	Confirmar	Commit	Commit	提交	コミット	커밋
+Commit and push	Zatwierdź i wyślij	Commit et envoi	Коміт і надсилання	Confirmar y enviar	Commit und Push	Commit e push	提交并推送	コミットしてプッシュ	커밋 및 푸시
+Set an upstream branch in Git to enable pushing	Ustaw gałąź śledzoną w Git, aby wysyłać zmiany	Configurez la branche amont dans Git pour envoyer	Налаштуйте віддалену гілку в Git для надсилання	Configura una rama de seguimiento en Git para enviar	Für Push einen Upstream-Branch in Git festlegen	Imposta un ramo upstream in Git per il push	请设置上游分支以启用推送	プッシュには上流ブランチを設定してください	푸시하려면 업스트림 브랜치를 설정하세요
+Commit staged changes locally	Zatwierdź lokalnie zmiany z indeksu	Valider localement les changements indexés	Створити локальний коміт	Confirmar localmente los cambios preparados	Vorgemerkte Änderungen lokal committen	Crea commit locale delle modifiche in staging	在本地提交暂存的更改	ステージ済みの変更をローカルにコミット	스테이징된 변경을 로컬에 커밋
+{} files staged	W indeksie: {}	Fichiers indexés : {}	В індексі: {}	Archivos preparados: {}	Vorgemerkt: {}	File in staging: {}	已暂存 {} 个文件	ステージ済み {} 件	스테이징된 파일 {}개
+No previewable paths	Brak plików do podglądu	Aucun aperçu disponible	Перегляд недоступний	Sin vista previa	Keine Vorschau verfügbar	Nessuna anteprima	没有可预览的文件	プレビュー不可	미리 볼 파일 없음
+Working tree clean	Brak zmian	Arbre de travail propre	Немає змін	Sin cambios	Keine Änderungen	Nessuna modifica	工作区干净	変更なし	변경 사항 없음
+Unversioned Files	Nieśledzone pliki	Fichiers non suivis	Невідстежувані файли	Archivos sin seguimiento	Unversionierte Dateien	File non tracciati	未跟踪的文件	未追跡ファイル	추적되지 않는 파일
+Unstage all files in this group	Wycofaj grupę z indeksu	Désindexer ce groupe	Вилучити групу з індексу	Quitar grupo del área de preparación	Gruppe aus Staging entfernen	Rimuovi gruppo dallo staging	取消暂存此组	グループ全体のステージを解除	그룹 전체 스테이징 해제
+Stage all files in this group, including remaining edits	Dodaj całą grupę do indeksu wraz z pozostałymi zmianami	Indexer le groupe et les modifications restantes	Додати групу до індексу з рештою змін	Preparar el grupo y las ediciones restantes	Gruppe mit restlichen Änderungen vormerken	Aggiungi il gruppo e le modifiche restanti allo staging	暂存整组文件及剩余修改	残りの編集を含むグループ全体をステージ	남은 수정까지 그룹 전체 스테이징
+Partially staged · Check to stage remaining edits	Częściowo w indeksie · Zaznacz, aby dodać resztę	Indexation partielle · Cochez pour tout indexer	Частково в індексі · Позначте для решти змін	Preparado en parte · Marca para preparar todo	Teilweise vorgemerkt · Für Rest auswählen	Staging parziale · Seleziona per aggiungere il resto	部分暂存 · 勾选以暂存剩余更改	一部ステージ済み · 選択して残りも追加	일부 스테이징됨 · 선택하여 나머지 추가
+Unstage file	Wycofaj plik z indeksu	Désindexer le fichier	Вилучити файл з індексу	Quitar de preparación	Datei aus Staging entfernen	Rimuovi file dallo staging	取消暂存文件	ステージを解除	파일 스테이징 해제
+Stage entire file	Dodaj cały plik do indeksu	Indexer tout le fichier	Індексувати весь файл	Preparar archivo completo	Ganze Datei vormerken	Aggiungi intero file allo staging	暂存整个文件	ファイル全体をステージ	전체 파일 스테이징
+Draft	Szkic	Brouillon	Чернетка	Borrador	Entwurf	Bozza	草稿	下書き	초안
+Return to your draft without saving	Wróć do szkicu bez zapisu	Revenir au brouillon sans enregistrer	До чернетки без збереження	Volver al borrador sin guardar	Ohne Speichern zum Entwurf	Torna alla bozza senza salvare	返回草稿，不保存	保存せず下書きに戻る	저장하지 않고 초안으로 돌아가기
+Show unified diff	Pokaż różnice w jednym widoku	Diff unifié	Спільний перегляд змін	Diferencias unificadas	Einheitlicher Vergleich	Differenze unificate	显示统一差异	統合差分を表示	통합 비교 표시
+Show side-by-side diff	Porównaj obok siebie	Comparaison côte à côte	Порівняння поруч	Comparar en paralelo	Nebeneinander vergleichen	Confronta affiancati	并排显示差异	差分を並べて表示	나란히 비교
+On disk	Na dysku	Sur disque	На диску	En disco	Auf Datenträger	Su disco	磁盘上	ディスク上	디스크
+Merge	Scal	Fusionner	Об’єднати	Fusionar	Zusammenführen	Unisci	合并	マージ	병합
+Apply	Zastosuj	Appliquer	Застосувати	Aplicar	Übernehmen	Applica	应用	適用	적용
+Apply to the editor without saving	Zastosuj w edytorze bez zapisu	Appliquer sans enregistrer	Застосувати без збереження	Aplicar sin guardar	Ohne Speichern übernehmen	Applica senza salvare	应用到编辑器但不保存	保存せずエディターに適用	저장하지 않고 편집기에 적용
+Select a file to preview	Wybierz plik do podglądu	Sélectionnez un fichier à prévisualiser	Виберіть файл для перегляду	Selecciona un archivo para ver	Datei für Vorschau auswählen	Scegli un file per l’anteprima	选择文件以预览	ファイルを選択してプレビュー	미리 볼 파일 선택
+Loading file	Wczytywanie pliku	Chargement du fichier	Завантаження файлу	Cargando archivo	Datei wird geladen	Caricamento file	正在加载文件	ファイルを読み込み中	파일 로드 중
+Changed on disk	Zmieniono na dysku	Modifié sur disque	Змінено на диску	Modificado en disco	Extern geändert	Modificato su disco	磁盘上已更改	ディスク上で変更あり	디스크에서 변경됨
+Saving	Zapisywanie	Enregistrement	Збереження	Guardando	Speichern	Salvataggio	保存中	保存中	저장 중
+Save failed	Błąd zapisu	Échec de l’enregistrement	Помилка збереження	Error al guardar	Speichern fehlgeschlagen	Salvataggio fallito	保存失败	保存失敗	저장 실패
+Save manually	Zapisz ręcznie	Enregistrer manuellement	Зберегти вручну	Guardar manualmente	Manuell speichern	Salva manualmente	手动保存	手動で保存	수동 저장
+Modified	Zmieniono	Modifié	Змінено	Modificado	Geändert	Modificato	已修改	変更済み	수정됨
+Saved	Zapisano	Enregistré	Збережено	Guardado	Gespeichert	Salvato	已保存	保存済み	저장됨
+Discard draft and reload from disk	Odrzuć szkic i wczytaj z dysku	Abandonner le brouillon et recharger	Відкинути чернетку та перечитати файл	Descartar borrador y recargar	Entwurf verwerfen und neu laden	Scarta bozza e ricarica	放弃草稿并重新加载	下書きを破棄して再読込	초안 버리고 다시 로드
+Exit editing	Zakończ edycję	Quitter l’édition	Завершити редагування	Salir de edición	Bearbeitung beenden	Esci dalla modifica	退出编辑	編集を終了	편집 종료
+Discard unsaved edits?	Odrzucić niezapisane zmiany?	Abandonner les modifications ?	Відкинути незбережені зміни?	¿Descartar cambios sin guardar?	Ungespeicherte Änderungen verwerfen?	Scartare modifiche non salvate?	放弃未保存的更改？	未保存の編集を破棄しますか？	저장하지 않은 변경을 버릴까요?
+Discard	Odrzuć	Abandonner	Відкинути	Descartar	Verwerfen	Scarta	放弃	破棄	버리기
+Review	Porównaj	Examiner	Переглянути	Revisar	Prüfen	Rivedi	查看	確認	검토
+View diff	Pokaż różnice	Voir les différences	Показати різницю	Ver diferencias	Vergleich anzeigen	Vedi differenze	查看差异	差分を表示	차이 보기
+No change selected	Nie wybrano zmiany	Aucune modification sélectionnée	Зміну не вибрано	Ningún cambio seleccionado	Keine Änderung ausgewählt	Nessuna modifica selezionata	未选择更改	変更未選択	변경 선택 안 됨
+Staged	W indeksie	Indexé	В індексі	Preparado	Vorgemerkt	In staging	已暂存	ステージ済み	스테이징됨
+Unversioned	Nieśledzony	Non suivi	Не відстежується	Sin seguimiento	Unversioniert	Non tracciato	未跟踪	未追跡	추적 안 됨
+Unstaged	Poza indeksem	Non indexé	Поза індексом	Sin preparar	Nicht vorgemerkt	Fuori staging	未暂存	未ステージ	스테이징 안 됨
+Open file	Otwórz plik	Ouvrir le fichier	Відкрити файл	Abrir archivo	Datei öffnen	Apri file	打开文件	ファイルを開く	파일 열기
+View unstaged	Pokaż poza indeksem	Voir hors index	Поза індексом	Ver sin preparar	Nicht vorgemerkte anzeigen	Vedi fuori staging	查看未暂存	未ステージを表示	미스테이징 보기
+View staged	Pokaż indeks	Voir l’index	Показати індекс	Ver preparados	Vorgemerkte anzeigen	Vedi staging	查看已暂存	ステージ済みを表示	스테이징 보기
+Partially staged	Częściowo w indeksie	Indexation partielle	Частково в індексі	Preparado en parte	Teilweise vorgemerkt	Staging parziale	部分暂存	一部ステージ済み	일부 스테이징됨
+Unstage	Wycofaj z indeksu	Désindexer	З індексу	Quitar	Zurücknehmen	Rimuovi	取消暂存	ステージ解除	스테이징 해제
+Stage	Dodaj do indeksu	Indexer	В індекс	Preparar	Vormerken	Aggiungi	暂存	ステージ	스테이징
+Loading changes	Wczytywanie zmian	Chargement des modifications	Завантаження змін	Cargando cambios	Änderungen werden geladen	Caricamento modifiche	正在加载更改	変更を読み込み中	변경 로드 중
+Rename terminal	Zmień nazwę terminala	Renommer le terminal	Перейменувати термінал	Renombrar terminal	Terminal umbenennen	Rinomina terminale	重命名终端	ターミナル名を変更	터미널 이름 변경
+Rename	Zmień nazwę	Renommer	Перейменувати	Renombrar	Umbenennen	Rinomina	重命名	名前を変更	이름 변경
+Choose shell	Wybierz powłokę	Choisir un shell	Вибрати оболонку	Elegir shell	Shell wählen	Scegli shell	选择 Shell	シェルを選択	셸 선택
+SSH connection	Połączenie SSH	Connexion SSH	З’єднання SSH	Conexión SSH	SSH-Verbindung	Connessione SSH	SSH 连接	SSH 接続	SSH 연결
+Docker shell	Powłoka Docker	Shell Docker	Оболонка Docker	Shell Docker	Docker-Shell	Shell Docker	Docker 终端	Docker シェル	Docker 셸
+Custom program	Własny program	Programme personnalisé	Власна програма	Programa personalizado	Eigenes Programm	Programma personalizzato	自定义程序	カスタムプログラム	사용자 지정 프로그램
+Default shell	Domyślna powłoka	Shell par défaut	Типова оболонка	Shell predeterminado	Standard-Shell	Shell predefinita	默认 Shell	既定のシェル	기본 셸
+REMOTE	ZDALNE	DISTANTS	ВІДДАЛЕНІ	REMOTOS	REMOTE	REMOTI	远程	リモート	원격
+LOCAL	LOKALNE	LOCAUX	ЛОКАЛЬНІ	LOCALES	LOKAL	LOCALI	本地	ローカル	로컬
+SESSIONS	SESJE	SESSIONS	СЕАНСИ	SESIONES	SITZUNGEN	SESSIONI	会话	セッション	세션
+Open another terminal	Otwórz kolejny terminal	Ouvrir un autre terminal	Відкрити ще один термінал	Abrir otro terminal	Weiteres Terminal öffnen	Apri altro terminale	打开另一个终端	別のターミナルを開く	다른 터미널 열기
+Open without tmux	Otwórz bez tmux	Ouvrir sans tmux	Відкрити без tmux	Abrir sin tmux	Ohne tmux öffnen	Apri senza tmux	不使用 tmux 打开	tmux なしで開く	tmux 없이 열기
+Kill tmux session	Zakończ sesję tmux	Terminer la session tmux	Завершити сеанс tmux	Cerrar sesión tmux	tmux-Sitzung beenden	Termina sessione tmux	结束 tmux 会话	tmux セッションを終了	tmux 세션 종료
+Edit shared profile	Edytuj wspólny profil	Modifier le profil partagé	Редагувати спільний профіль	Editar perfil compartido	Gemeinsames Profil bearbeiten	Modifica profilo condiviso	编辑共享配置	共有プロファイルを編集	공유 프로필 편집
+Edit personal profile	Edytuj profil osobisty	Modifier le profil personnel	Редагувати особистий профіль	Editar perfil personal	Privates Profil bearbeiten	Modifica profilo personale	编辑个人配置	個人プロファイルを編集	개인 프로필 편집
+Duplicate to personal	Kopiuj do osobistych	Copier dans les profils personnels	Копіювати в особисті	Copiar a personales	Als privat duplizieren	Copia nei personali	复制到个人配置	個人用に複製	개인용으로 복제
+Remove personal entry	Usuń wpis osobisty	Retirer l’entrée personnelle	Вилучити особистий запис	Quitar entrada personal	Privaten Eintrag entfernen	Rimuovi voce personale	移除个人条目	個人項目を削除	개인 항목 제거
+Remove shared entry	Usuń wpis wspólny	Retirer l’entrée partagée	Вилучити спільний запис	Quitar entrada compartida	Gemeinsamen Eintrag entfernen	Rimuovi voce condivisa	移除共享条目	共有項目を削除	공유 항목 제거
+Detach	Odłącz	Détacher	Від’єднати	Desconectar	Trennen	Scollega	分离	切り離す	분리
+Close	Zamknij	Fermer	Закрити	Cerrar	Schließen	Chiudi	关闭	閉じる	닫기
+Duplicate	Powiel	Dupliquer	Дублювати	Duplicar	Duplizieren	Duplica	复制	複製	복제
+Reload profiles	Wczytaj profile ponownie	Recharger les profils	Оновити профілі	Recargar perfiles	Profile neu laden	Ricarica profili	重新加载配置	プロファイルを再読込	프로필 다시 로드
+Open a shell in this project	Otwórz powłokę w projekcie	Ouvrir un shell dans ce projet	Відкрити оболонку в проєкті	Abrir shell en este proyecto	Shell im Projekt öffnen	Apri shell nel progetto	在此项目中打开 Shell	プロジェクトでシェルを開く	프로젝트에서 셸 열기
+Split terminals	Podziel terminale	Diviser les terminaux	Розділити термінали	Dividir terminales	Terminals teilen	Dividi terminali	拆分终端	ターミナルを分割	터미널 분할
+Terminal	Terminal	Terminal	Термінал	Terminal	Terminal	Terminale	终端	ターミナル	터미널
+Side by side	Obok siebie	Côte à côte	Поруч	En paralelo	Nebeneinander	Affiancati	并排	左右に並べる	나란히
+Stack vertically	Jeden nad drugim	Empiler verticalement	Один над одним	Apilar verticalmente	Untereinander	In verticale	垂直排列	上下に並べる	세로 배치
+Show only selected terminal	Pokaż tylko wybrany terminal	Afficher le terminal choisi	Показати вибраний термінал	Mostrar solo el terminal elegido	Nur aktives Terminal anzeigen	Mostra solo il terminale scelto	仅显示选中终端	選択した端末のみ表示	선택한 터미널만 표시
+Maximize or restore	Powiększ lub przywróć	Agrandir ou rétablir	Розгорнути або відновити	Maximizar o restaurar	Maximieren oder wiederherstellen	Espandi o ripristina	最大化或恢复	最大化または復元	최대화 또는 복원
+Reconnect	Połącz ponownie	Reconnecter	Підключити знову	Reconectar	Neu verbinden	Riconnetti	重新连接	再接続	다시 연결
+Restart shell	Uruchom powłokę ponownie	Relancer le shell	Перезапустити оболонку	Reiniciar shell	Shell neu starten	Riavvia shell	重启 Shell	シェルを再起動	셸 다시 시작
+Kill tmux session for all clients?	Zakończyć sesję tmux dla wszystkich klientów?	Terminer la session tmux pour tous les clients ?	Завершити сеанс tmux для всіх клієнтів?	¿Cerrar la sesión tmux para todos los clientes?	tmux-Sitzung für alle Clients beenden?	Terminare la sessione tmux per tutti i client?	为所有客户端结束 tmux 会话？	全クライアントの tmux セッションを終了しますか？	모든 클라이언트의 tmux 세션을 종료할까요?
+Trust and launch this profile?	Zaufać temu profilowi i go uruchomić?	Faire confiance à ce profil et le lancer ?	Довіряти цьому профілю й запустити його?	¿Confiar en este perfil y ejecutarlo?	Diesem Profil vertrauen und es starten?	Considerare affidabile e avviare questo profilo?	信任并启动此配置？	このプロファイルを信頼して起動しますか？	이 프로필을 신뢰하고 실행할까요?
+Kill session	Zakończ sesję	Terminer la session	Завершити сеанс	Cerrar sesión	Sitzung beenden	Termina sessione	结束会话	セッション終了	세션 종료
+Trust & open	Zaufaj i otwórz	Approuver et ouvrir	Довіряти й відкрити	Confiar y abrir	Vertrauen und öffnen	Autorizza e apri	信任并打开	信頼して開く	신뢰하고 열기
+Add profile	Dodaj profil	Ajouter un profil	Додати профіль	Añadir perfil	Profil hinzufügen	Aggiungi profilo	添加配置	プロファイルを追加	프로필 추가
+Shared profile	Wspólny profil	Profil partagé	Спільний профіль	Perfil compartido	Gemeinsames Profil	Profilo condiviso	共享配置	共有プロファイル	공유 프로필
+Personal profile	Profil osobisty	Profil personnel	Особистий профіль	Perfil personal	Privates Profil	Profilo personale	个人配置	個人プロファイル	개인 프로필
+Local shell	Lokalna powłoka	Shell local	Локальна оболонка	Shell local	Lokale Shell	Shell locale	本地 Shell	ローカルシェル	로컬 셸
+Review & open	Sprawdź i otwórz	Vérifier et ouvrir	Перевірити й відкрити	Revisar y abrir	Prüfen und öffnen	Verifica e apri	检查并打开	確認して開く	검토 후 열기
+Save profile	Zapisz profil	Enregistrer le profil	Зберегти профіль	Guardar perfil	Profil speichern	Salva profilo	保存配置	プロファイルを保存	프로필 저장
+Temporary session	Sesja tymczasowa	Session temporaire	Тимчасовий сеанс	Sesión temporal	Temporäre Sitzung	Sessione temporanea	临时会话	一時セッション	임시 세션
+Name	Nazwa	Nom	Назва	Nombre	Name	Nome	名称	名前	이름
+Shell · default or executable	Powłoka · default lub program	Shell · default ou exécutable	Оболонка · default чи програма	Shell · default o ejecutable	Shell · default oder Programm	Shell · default o eseguibile	Shell · default 或程序	シェル · default または実行ファイル	셸 · default 또는 실행 파일
+SSH alias or hostname	Alias SSH lub nazwa hosta	Alias SSH ou hôte	Псевдонім SSH чи хост	Alias SSH o servidor	SSH-Alias oder Hostname	Alias SSH o host	SSH 别名或主机名	SSH 別名またはホスト名	SSH 별칭 또는 호스트명
+Username	Użytkownik	Utilisateur	Користувач	Usuario	Benutzername	Utente	用户名	ユーザー名	사용자 이름
+Port	Port	Port	Порт	Puerto	Port	Porta	端口	ポート	포트
+WSL distribution	Dystrybucja WSL	Distribution WSL	Дистрибутив WSL	Distribución WSL	WSL-Distribution	Distribuzione WSL	WSL 发行版	WSL ディストリビューション	WSL 배포판
+Executable	Program	Exécutable	Програма	Ejecutable	Programm	Eseguibile	可执行文件	実行ファイル	실행 파일
+Arguments · JSON array	Argumenty · tablica JSON	Arguments · tableau JSON	Аргументи · масив JSON	Argumentos · matriz JSON	Argumente · JSON-Array	Argomenti · array JSON	参数 · JSON 数组	引数 · JSON 配列	인수 · JSON 배열
+Working directory	Katalog roboczy	Dossier de travail	Робоча тека	Directorio de trabajo	Arbeitsverzeichnis	Cartella di lavoro	工作目录	作業ディレクトリ	작업 디렉터리
+Environment	Środowisko	Environnement	Середовище	Entorno	Umgebung	Ambiente	环境	環境	환경
+tmux · auto, off or session name	tmux · auto, off lub nazwa sesji	tmux · auto, off ou nom de session	tmux · auto, off або сеанс	tmux · auto, off o sesión	tmux · auto, off oder Sitzung	tmux · auto, off o sessione	tmux · auto、off 或会话名	tmux · auto、off、セッション名	tmux · auto, off 또는 세션 이름
+Platforms · comma separated	Platformy · oddziel przecinkami	Plateformes · séparées par virgules	Платформи · через кому	Plataformas · separadas por comas	Plattformen · mit Kommas	Piattaforme · separate da virgole	平台 · 用逗号分隔	プラットフォーム · カンマ区切り	플랫폼 · 쉼표로 구분
+Quit Multi-Launcher?	Zamknąć Multi-Launcher?	Quitter Multi-Launcher ?	Вийти з Multi-Launcher?	¿Salir de Multi-Launcher?	Multi-Launcher beenden?	Uscire da Multi-Launcher?	退出 Multi-Launcher？	Multi-Launcher を終了しますか？	Multi-Launcher를 종료할까요?
+Close All & Quit	Zamknij wszystko i wyjdź	Tout fermer et quitter	Закрити все й вийти	Cerrar todo y salir	Alles schließen und beenden	Chiudi tutto ed esci	全部关闭并退出	すべて閉じて終了	모두 닫고 종료
+Discard & Quit	Odrzuć i wyjdź	Abandonner et quitter	Відкинути й вийти	Descartar y salir	Verwerfen und beenden	Scarta ed esci	放弃并退出	破棄して終了	버리고 종료
+Discard, Kill & Quit	Odrzuć, przerwij i wyjdź	Abandonner, arrêter et quitter	Відкинути, завершити й вийти	Descartar, detener y salir	Verwerfen, stoppen und beenden	Scarta, termina ed esci	放弃、终止并退出	破棄・停止して終了	버리고 중지 후 종료
+Kill Script & Quit	Przerwij skrypt i wyjdź	Arrêter le script et quitter	Завершити скрипт і вийти	Detener script y salir	Skript stoppen und beenden	Termina script ed esci	终止脚本并退出	停止して終了	스크립트 중지 후 종료
+Kill All & Quit	Przerwij wszystko i wyjdź	Tout arrêter et quitter	Завершити все й вийти	Detener todo y salir	Alle stoppen und beenden	Termina tutto ed esci	全部终止并退出	すべて停止して終了	모두 중지 후 종료
+Stop All	Zatrzymaj wszystkie	Tout arrêter	Зупинити всі	Detener todo	Alle stoppen	Ferma tutto	全部停止	すべて停止	모두 중지
+The process tree will be terminated immediately.	Drzewo procesów zostanie natychmiast zakończone.	L’arbre de processus sera arrêté immédiatement.	Дерево процесів буде негайно завершено.	Se finalizará el árbol de procesos de inmediato.	Der Prozessbaum wird sofort beendet.	L’albero dei processi verrà terminato subito.	将立即终止进程树。	プロセスツリーを直ちに終了します。	프로세스 트리가 즉시 종료됩니다.
+Send Ctrl+C to each running script.	Wyślij Ctrl+C do każdego aktywnego skryptu.	Envoyer Ctrl+C à chaque script actif.	Надіслати Ctrl+C кожному активному скрипту.	Enviar Ctrl+C a cada script activo.	Strg+C an jedes laufende Skript senden.	Invia Ctrl+C a ogni script attivo.	向每个运行中的脚本发送 Ctrl+C。	実行中の各スクリプトに Ctrl+C を送信します。	실행 중인 각 스크립트에 Ctrl+C를 보냅니다.
+Settings…	Ustawienia…	Paramètres…	Налаштування…	Ajustes…	Einstellungen…	Impostazioni…	设置…	設定…	설정…
+Add Project Folder…	Dodaj folder projektów…	Ajouter un dossier de projets…	Додати теку проєктів…	Añadir carpeta de proyectos…	Projektordner hinzufügen…	Aggiungi cartella progetti…	添加项目文件夹…	プロジェクトフォルダーを追加…	프로젝트 폴더 추가…
+Manage Project Folders…	Zarządzaj folderami projektów…	Gérer les dossiers de projets…	Керувати теками проєктів…	Gestionar carpetas de proyectos…	Projektordner verwalten…	Gestisci cartelle progetti…	管理项目文件夹…	プロジェクトフォルダーを管理…	프로젝트 폴더 관리…
+Find Project…	Znajdź projekt…	Rechercher un projet…	Знайти проєкт…	Buscar proyecto…	Projekt suchen…	Cerca progetto…	查找项目…	プロジェクトを検索…	프로젝트 찾기…
+Find in Terminal…	Znajdź w terminalu…	Rechercher dans le terminal…	Знайти в терміналі…	Buscar en el terminal…	Im Terminal suchen…	Cerca nel terminale…	在终端中查找…	ターミナル内を検索…	터미널에서 찾기…
+Stop All Scripts…	Zatrzymaj wszystkie skrypty…	Arrêter tous les scripts…	Зупинити всі скрипти…	Detener todos los scripts…	Alle Skripte stoppen…	Ferma tutti gli script…	停止所有脚本…	全スクリプトを停止…	모든 스크립트 중지…
+Force Kill Script…	Wymuś zakończenie skryptu…	Forcer l’arrêt du script…	Примусово завершити скрипт…	Forzar fin del script…	Skript zwangsweise beenden…	Forza arresto script…	强制结束脚本…	スクリプトを強制終了…	스크립트 강제 종료…
+Report an Issue…	Zgłoś problem…	Signaler un problème…	Повідомити про проблему…	Informar de un problema…	Problem melden…	Segnala un problema…	报告问题…	問題を報告…	문제 신고…
+Scanning folders…	Skanowanie folderów…	Analyse des dossiers…	Сканування тек…	Buscando en carpetas…	Ordnersuche läuft…	Scansione cartelle…	正在扫描文件夹…	フォルダーをスキャン中…	폴더 검색 중…
+Git · Checking status…	Git · Sprawdzanie stanu…	Git · Vérification…	Git · Перевірка стану…	Git · Comprobando estado…	Git · Status wird geprüft…	Git · Verifica stato…	Git · 正在检查状态…	Git · 状態を確認中…	Git · 상태 확인 중…
+Scanning…	Skanowanie…	Analyse…	Сканування…	Buscando…	Suche läuft…	Scansione…	正在扫描…	スキャン中…	검색 중…
+Loading scripts…	Wczytywanie skryptów…	Chargement des scripts…	Завантаження скриптів…	Cargando scripts…	Skripte werden geladen…	Caricamento script…	正在加载脚本…	スクリプトを読み込み中…	스크립트 로드 중…
+Force Kill…	Wymuś zakończenie…	Forcer l’arrêt…	Примусово завершити…	Forzar cierre…	Beenden erzwingen…	Forza arresto…	强制结束…	強制終了…	강제 종료…
+Find…	Znajdź…	Rechercher…	Знайти…	Buscar…	Suchen…	Cerca…	查找…	検索…	찾기…
+Lines*	Wiersze*	Lignes*	Рядки*	Líneas*	Zeilen*	Righe*	行*	行*	줄*
+Checking Git…	Sprawdzanie Git…	Vérification de Git…	Перевірка Git…	Comprobando Git…	Git wird geprüft…	Verifica Git…	正在检查 Git…	Git を確認中…	Git 확인 중…
+Finding Git repositories…	Wyszukiwanie repozytoriów Git…	Recherche de dépôts Git…	Пошук репозиторіїв Git…	Buscando repositorios Git…	Git-Repositories suchen…	Ricerca repository Git…	正在查找 Git 仓库…	Git リポジトリを検索中…	Git 저장소 검색 중…
+Loading files…	Wczytywanie plików…	Chargement des fichiers…	Завантаження файлів…	Cargando archivos…	Dateien werden geladen…	Caricamento file…	正在加载文件…	ファイルを読み込み中…	파일 로드 중…
+Loading file…	Wczytywanie pliku…	Chargement du fichier…	Завантаження файлу…	Cargando archivo…	Datei wird geladen…	Caricamento file…	正在加载文件…	ファイルを読み込み中…	파일 로드 중…
+Saving…	Zapisywanie…	Enregistrement…	Збереження…	Guardando…	Speichern…	Salvataggio…	保存中…	保存中…	저장 중…
+Loading changes…	Wczytywanie zmian…	Chargement des modifications…	Завантаження змін…	Cargando cambios…	Änderungen werden geladen…	Caricamento modifiche…	正在加载更改…	変更を読み込み中…	변경 로드 중…
+SSH connection…	Połączenie SSH…	Connexion SSH…	З’єднання SSH…	Conexión SSH…	SSH-Verbindung…	Connessione SSH…	SSH 连接…	SSH 接続…	SSH 연결…
+Docker shell…	Powłoka Docker…	Shell Docker…	Оболонка Docker…	Shell Docker…	Docker-Shell…	Shell Docker…	Docker 终端…	Docker シェル…	Docker 셸…
+Custom program…	Własny program…	Programme personnalisé…	Власна програма…	Programa personalizado…	Eigenes Programm…	Programma personalizzato…	自定义程序…	カスタムプログラム…	사용자 지정 프로그램…
+Kill tmux session…	Zakończ sesję tmux…	Terminer la session tmux…	Завершити сеанс tmux…	Cerrar sesión tmux…	tmux-Sitzung beenden…	Termina sessione tmux…	结束 tmux 会话…	tmux セッションを終了…	tmux 세션 종료…
+Edit shared profile…	Edytuj wspólny profil…	Modifier le profil partagé…	Редагувати спільний профіль…	Editar perfil compartido…	Gemeinsames Profil bearbeiten…	Modifica profilo condiviso…	编辑共享配置…	共有プロファイルを編集…	공유 프로필 편집…
+Edit personal profile…	Edytuj profil osobisty…	Modifier le profil personnel…	Редагувати особистий профіль…	Editar perfil personal…	Privates Profil bearbeiten…	Modifica profilo personale…	编辑个人配置…	個人プロファイルを編集…	개인 프로필 편집…
+Duplicate to personal…	Kopiuj do osobistych…	Copier dans les profils personnels…	Копіювати в особисті…	Copiar a personales…	Als privat duplizieren…	Copia nei personali…	复制到个人配置…	個人用に複製…	개인용으로 복제…
+Remove personal entry…	Usuń wpis osobisty…	Retirer l’entrée personnelle…	Вилучити особистий запис…	Quitar entrada personal…	Privaten Eintrag entfernen…	Rimuovi voce personale…	移除个人条目…	個人項目を削除…	개인 항목 제거…
+Remove shared entry…	Usuń wpis wspólny…	Retirer l’entrée partagée…	Вилучити спільний запис…	Quitar entrada compartida…	Gemeinsamen Eintrag entfernen…	Rimuovi voce condivisa…	移除共享条目…	共有項目を削除…	공유 항목 제거…
+Add profile…	Dodaj profil…	Ajouter un profil…	Додати профіль…	Añadir perfil…	Profil hinzufügen…	Aggiungi profilo…	添加配置…	プロファイルを追加…	프로필 추가…
+Rename…	Zmień nazwę…	Renommer…	Перейменувати…	Renombrar…	Umbenennen…	Rinomina…	重命名…	名前を変更…	이름 변경…
+Starting	Uruchamianie	Démarrage	Запуск	Iniciando	Startet	Avvio	正在启动	起動中	시작 중
+Stopping	Zatrzymywanie	Arrêt en cours	Зупинка	Deteniendo	Wird gestoppt	Arresto	正在停止	停止中	중지 중
+Stopped	Zatrzymano	Arrêté	Зупинено	Detenido	Gestoppt	Fermato	已停止	停止済み	중지됨
+Failed	Błąd	Échec	Помилка	Error	Fehler	Errore	失败	失敗	실패
+Killing	Kończenie	Arrêt forcé en cours	Завершення	Finalizando	Wird beendet	Terminazione	正在终止	強制終了中	강제 종료 중
+Killed	Zakończono	Arrêt forcé	Завершено	Finalizado	Beendet	Terminato	已终止	強制終了済み	강제 종료됨
+Restarting	Ponowne uruchamianie	Redémarrage	Перезапуск	Reiniciando	Neustart	Riavvio	正在重启	再起動中	다시 시작 중
+Closing	Zamykanie	Fermeture	Закриття	Cerrando	Wird geschlossen	Chiusura	正在关闭	終了中	닫는 중
+Closed	Zamknięto	Fermé	Закрито	Cerrado	Geschlossen	Chiuso	已关闭	終了済み	닫힘
+Scan folder	Folder skanowania	Dossier analysé	Тека пошуку	Carpeta de búsqueda	Suchordner	Cartella di ricerca	扫描目录	検索フォルダー	검색 폴더
+Git repository	Repozytorium Git	Dépôt Git	Репозиторій Git	Repositorio Git	Git-Repository	Repository Git	Git 仓库	Git リポジトリ	Git 저장소
+Git repository with subprojects	Repozytorium Git z podprojektami	Dépôt Git avec sous-projets	Репозиторій Git з підпроєктами	Repositorio Git con subproyectos	Git-Repository mit Teilprojekten	Repository Git con sottoprogetti	含子项目的 Git 仓库	サブプロジェクトを含む Git リポジトリ	하위 프로젝트가 있는 Git 저장소
+Subproject	Podprojekt	Sous-projet	Підпроєкт	Subproyecto	Teilprojekt	Sottoprogetto	子项目	サブプロジェクト	하위 프로젝트
+Collapse	Zwiń	Réduire	Згорнути	Contraer	Einklappen	Comprimi	折叠	折りたたむ	접기
+Expand	Rozwiń	Développer	Розгорнути	Expandir	Ausklappen	Espandi	展开	展開	펼치기
+No upstream	Brak gałęzi zdalnej	Pas de branche amont	Немає віддаленої гілки	Sin rama remota	Kein Upstream	Nessun upstream	没有上游分支	上流ブランチなし	업스트림 없음
+Committed · Push failed	Zatwierdzono · Błąd wysyłania	Commit effectué · Échec de l’envoi	Коміт створено · Помилка надсилання	Commit local · Error de envío	Commit erstellt · Push fehlgeschlagen	Commit creato · Push fallito	已提交 · 推送失败	コミット済み · プッシュ失敗	커밋 완료 · 푸시 실패
+Committed and pushed	Zatwierdzono i wysłano	Commit envoyé	Коміт надіслано	Commit enviado	Commit und Push erfolgreich	Commit inviato	已提交并推送	プッシュ済み	커밋 및 푸시 완료
+Committed locally	Zatwierdzono lokalnie	Commit local effectué	Локальний коміт створено	Commit local	Lokal gespeichert	Commit locale	已在本地提交	ローカルにコミット済み	로컬 커밋 완료
+1 file staged	W indeksie: 1	1 fichier indexé	В індексі: 1	1 archivo preparado	1 Datei vorgemerkt	1 file in staging	已暂存 1 个文件	ステージ済み 1 件	스테이징된 파일 1개
+Commit staged changes and push all outgoing commits to {}	Zatwierdź zmiany z indeksu i wyślij wszystkie oczekujące commity do {}	Valider et envoyer tous les commits en attente vers {}	Створити коміт і надіслати всі вихідні коміти до {}	Confirmar y enviar todos los commits pendientes a {}	Vorgemerkte Änderungen committen und alle ausstehenden Commits an {} senden	Crea commit e invia tutti i commit in uscita a {}	提交暂存的更改并将所有待推送的提交推送到 {}	ステージ済みの変更をコミットし、未送信のコミットをすべて {} にプッシュ	스테이징된 변경을 커밋하고 모든 미전송 커밋을 {}에 푸시
+Expand tools sidebar	Rozwiń panel narzędzi	Développer le volet outils	Розгорнути панель інструментів	Ampliar panel de herramientas	Werkzeugleiste ausklappen	Espandi pannello strumenti	展开工具栏	ツールバーを展開	도구 패널 펼치기
+Collapse tools sidebar	Zwiń panel narzędzi	Réduire le volet outils	Згорнути панель інструментів	Contraer panel de herramientas	Werkzeugleiste einklappen	Comprimi pannello strumenti	折叠工具栏	ツールバーを折りたたむ	도구 패널 접기
+Quitting immediately stops scripts and their child processes.	Wyjście natychmiast zatrzyma skrypty i ich procesy potomne.	Quitter arrête immédiatement les scripts et leurs processus enfants.	Вихід негайно завершить скрипти й дочірні процеси.	Salir detendrá los scripts y sus procesos secundarios de inmediato.	Beim Beenden werden Skripte und ihre Unterprozesse sofort gestoppt.	L’uscita termina subito gli script e i processi figli.	退出会立即停止脚本及其子进程。	終了するとスクリプトと子プロセスが直ちに停止します。	종료하면 스크립트와 하위 프로세스가 즉시 중지됩니다.
+Unsaved edits will be discarded. Files affected: {}	Niezapisane zmiany zostaną odrzucone. Liczba plików: {}	Modifications non enregistrées perdues. Fichiers : {}	Незбережені зміни буде втрачено. Файлів: {}	Se perderán los cambios sin guardar. Archivos: {}	Ungespeicherte Änderungen gehen verloren. Dateien: {}	Modifiche non salvate perse. File: {}	将丢弃 {} 个文件中未保存的更改。	{} 件のファイルの未保存の編集が破棄されます。	파일 {}개의 저장되지 않은 변경이 사라집니다.
+Terminals closing: {}. tmux will disconnect. Other commands may be interrupted.	Zamykane terminale: {}. tmux zostanie odłączony. Inne polecenia mogą zostać przerwane.	Terminaux à fermer : {}. tmux sera déconnecté. Les autres commandes peuvent être interrompues.	Терміналів буде закрито: {}. tmux від’єднається. Інші команди можуть перерватися.	Terminales que se cerrarán: {}. tmux se desconectará. Otros comandos podrían interrumpirse.	Terminals werden geschlossen: {}. tmux wird getrennt. Andere Befehle können abbrechen.	Terminali in chiusura: {}. tmux si disconnetterà. Altri comandi potrebbero interrompersi.	将关闭 {} 个终端。tmux 会断开连接，其他命令可能中断。	{} 個のターミナルが閉じ、tmux が切断されます。ほかのコマンドは中断される場合があります。	터미널 {}개가 닫히고 tmux 연결이 끊어집니다. 다른 명령은 중단될 수 있습니다.
+Run npm scripts across Git repositories.	Uruchamiaj skrypty npm w wielu repozytoriach Git.	Exécutez des scripts npm dans plusieurs dépôts Git.	Запускайте скрипти npm у різних репозиторіях Git.	Ejecuta scripts npm en varios repositorios Git.	npm-Skripte in mehreren Git-Repositories ausführen.	Esegui script npm in più repository Git.	跨 Git 仓库运行 npm 脚本。	複数の Git リポジトリで npm スクリプトを実行できます。	여러 Git 저장소에서 npm 스크립트를 실행합니다.
+Add a project folder from File to scan for Git repositories.	Dodaj folder projektów z menu Plik, aby znaleźć repozytoria Git.	Ajoutez un dossier dans Fichier pour trouver des dépôts Git.	Додайте теку через «Файл» для пошуку репозиторіїв Git.	Añade una carpeta en Archivo para buscar repositorios Git.	Füge unter Datei einen Projektordner hinzu, um Git-Repositories zu finden.	Aggiungi una cartella dal menu File per cercare repository Git.	从“文件”添加项目文件夹以扫描 Git 仓库。	「ファイル」からフォルダーを追加して Git リポジトリを検索します。	파일 메뉴에서 프로젝트 폴더를 추가해 Git 저장소를 검색하세요.
+Choose All and star a project to keep it in Favorites.	W karcie Wszystkie oznacz projekt gwiazdką, aby dodać go do ulubionych.	Dans Tous, cliquez sur l’étoile d’un projet pour l’ajouter aux favoris.	На вкладці «Усі» позначте проєкт зіркою, щоб додати до обраних.	En Todos, marca un proyecto con una estrella para añadirlo a Favoritos.	Markiere unter Alle ein Projekt mit einem Stern, um es als Favorit zu speichern.	In Tutti, aggiungi una stella al progetto per salvarlo nei preferiti.	在“全部”中点击星标以收藏项目。	「すべて」で星を付けるとお気に入りに追加されます。	전체에서 별표를 눌러 즐겨찾기에 추가하세요.
+Select a script to inspect it. Run only scripts you trust.	Wybierz skrypt, aby go sprawdzić. Uruchamiaj tylko zaufane skrypty.	Sélectionnez un script pour le vérifier. N’exécutez que des scripts de confiance.	Перегляньте скрипт перед запуском. Запускайте лише надійні скрипти.	Selecciona un script para revisarlo. Ejecuta solo scripts de confianza.	Prüfe das ausgewählte Skript. Führe nur vertrauenswürdige Skripte aus.	Seleziona uno script per verificarlo. Esegui solo script affidabili.	选择脚本查看内容。只运行可信的脚本。	スクリプトを確認し、信頼できるものだけを実行してください。	스크립트를 선택해 확인하고 신뢰하는 스크립트만 실행하세요.
+Use Run → Running Scripts to switch between terminals.	Przełączaj terminale w menu Uruchom → Uruchomione skrypty.	Passez d’un terminal à l’autre dans Exécuter → Scripts en cours.	Перемикайте термінали в меню «Запуск → Активні скрипти».	Cambia de terminal en Ejecutar → Scripts activos.	Wechsle die Terminals über Ausführen → Laufende Skripte.	Cambia terminale da Esegui → Script attivi.	通过“运行 → 运行中的脚本”切换终端。	「実行 → 実行中のスクリプト」で端末を切り替えます。	실행 → 실행 중인 스크립트에서 터미널을 전환하세요.
+Stop sends Ctrl+C. Restart and Force Kill terminate the process tree.	Zatrzymanie wysyła Ctrl+C. Ponowne uruchomienie i wymuszone zakończenie zamykają drzewo procesów.	Arrêter envoie Ctrl+C. Relancer et forcer l’arrêt terminent l’arbre de processus.	Зупинка надсилає Ctrl+C. Перезапуск і примусове завершення зупиняють дерево процесів.	Detener envía Ctrl+C. Reiniciar y forzar cierre finalizan el árbol de procesos.	Stoppen sendet Strg+C. Neustart und erzwungenes Beenden stoppen den Prozessbaum.	Ferma invia Ctrl+C. Riavvia e Forza arresto terminano l’albero dei processi.	停止会发送 Ctrl+C。重启和强制结束会终止进程树。	停止は Ctrl+C を送信し、再実行と強制終了はプロセスツリーを終了します。	중지는 Ctrl+C를 보냅니다. 다시 시작과 강제 종료는 프로세스 트리를 종료합니다.
+Closing the window ends managed scripts.	Zamknięcie okna kończy uruchomione skrypty.	Fermer la fenêtre arrête les scripts gérés.	Закриття вікна зупиняє керовані скрипти.	Cerrar la ventana finaliza los scripts gestionados.	Beim Schließen des Fensters enden verwaltete Skripte.	Chiudendo la finestra si arrestano gli script gestiti.	关闭窗口会结束托管的脚本。	ウィンドウを閉じると管理中のスクリプトが終了します。	창을 닫으면 관리 중인 스크립트가 종료됩니다.
+Merge unavailable	Scalanie niedostępne	Fusion indisponible	Злиття недоступне	Fusión no disponible	Zusammenführen nicht möglich	Unione non disponibile	无法合并	マージ不可	병합 불가
+Last saved → On disk · Your draft is unchanged	Ostatni zapis → Dysk · Szkic bez zmian	Dernier enregistrement → Disque · Brouillon inchangé	Останнє збереження → Диск · Чернетка без змін	Último guardado → Disco · Borrador sin cambios	Zuletzt gespeichert → Datenträger · Entwurf unverändert	Ultimo salvataggio → Disco · Bozza invariata	上次保存 → 磁盘 · 草稿未更改	前回の保存 → ディスク · 下書きは未変更	마지막 저장 → 디스크 · 초안 변경 없음
+Current = your draft · Incoming = on disk · {} unresolved	Bieżące = szkic · Przychodzące = dysk · Nierozwiązane: {}	Actuel = brouillon · Entrant = disque · Conflits : {}	Поточне = чернетка · Вхідне = диск · Конфліктів: {}	Actual = borrador · Entrante = disco · Pendientes: {}	Aktuell = Entwurf · Eingehend = Datenträger · Offen: {}	Attuale = bozza · In arrivo = disco · Conflitti: {}	当前 = 草稿 · 传入 = 磁盘 · 未解决 {} 处	現在 = 下書き · 受信 = ディスク · 未解決 {} 件	현재 = 초안 · 수신 = 디스크 · 미해결 {}개
+On disk → Proposed merge · Apply to review in the editor	Dysk → Proponowane scalenie · Zastosuj, aby sprawdzić w edytorze	Disque → Fusion proposée · Appliquer pour vérifier dans l’éditeur	Диск → Пропозиція злиття · Застосуйте для перегляду в редакторі	Disco → Fusión propuesta · Aplica para revisar en el editor	Datenträger → Vorschlag · Zum Prüfen im Editor übernehmen	Disco → Proposta · Applica per verificare nell’editor	磁盘 → 建议合并 · 应用后在编辑器中检查	ディスク → マージ案 · 適用してエディターで確認	디스크 → 병합 제안 · 적용 후 편집기에서 검토
+New	Nowy	Nouveau	Новий	Nuevo	Neu	Nuovo	新建	新規	새로 만들기
+Profile	Profil	Profil	Профіль	Perfil	Profil	Profilo	配置	プロファイル	프로필
+Arguments	Argumenty	Arguments	Аргументи	Argumentos	Argumente	Argomenti	参数	引数	인수
+Keep this file out of Git. Blank overrides inherit shared values.	Nie dodawaj tego pliku do Git. Puste pola dziedziczą wspólne wartości.	Excluez ce fichier de Git. Les champs vides héritent des valeurs partagées.	Не додавайте файл до Git. Порожні поля успадковують спільні значення.	Excluye el archivo de Git. Los campos vacíos heredan los valores compartidos.	Datei aus Git ausschließen. Leere Felder erben gemeinsame Werte.	Escludi il file da Git. I campi vuoti ereditano i valori condivisi.	请勿提交此文件。空字段继承共享值。	このファイルは Git から除外してください。空欄は共有設定を継承します。	이 파일은 Git에서 제외하세요. 빈 필드는 공유 값을 상속합니다.
+Remove {}? Open sessions stay connected.	Usunąć {}? Otwarte sesje pozostaną połączone.	Retirer {} ? Les sessions restent connectées.	Вилучити {}? Сеанси залишаться підключеними.	¿Quitar {}? Las sesiones seguirán conectadas.	{} entfernen? Sitzungen bleiben verbunden.	Rimuovere {}? Le sessioni restano connesse.	移除 {}？已打开的会话将保持连接。	{} を削除しますか？接続中のセッションは維持されます。	{} 항목을 제거할까요? 열린 세션은 유지됩니다.
+No matching entry in this file	Brak takiego wpisu w pliku	Aucune entrée correspondante	Немає такого запису	No se encontró la entrada	Kein passender Eintrag	Voce non trovata	没有匹配条目	一致する項目がありません	일치하는 항목 없음
+Save the open draft before editing profiles	Zapisz szkic przed edycją profili	Enregistrez le brouillon avant de modifier les profils	Збережіть чернетку перед зміною профілів	Guarda el borrador antes de editar perfiles	Entwurf vor Profiländerungen speichern	Salva la bozza prima di modificare i profili	编辑配置前先保存草稿	編集前に下書きを保存してください	프로필 편집 전에 초안을 저장하세요
+Add a profile to create {}	Dodaj profil, aby utworzyć {}	Ajoutez un profil pour créer {}	Додайте профіль для створення {}	Añade un perfil para crear {}	Zum Erstellen Profil hinzufügen · {}	Aggiungi un profilo per creare {}	添加配置以创建 {}	プロファイル追加で作成 · {}	프로필을 추가하여 {} 생성
+File is read-only	Plik tylko do odczytu	Fichier en lecture seule	Файл лише для читання	Archivo de solo lectura	Datei schreibgeschützt	File di sola lettura	文件为只读	読み取り専用ファイル	읽기 전용 파일
+Binary file	Plik binarny	Fichier binaire	Двійковий файл	Archivo binario	Binärdatei	File binario	二进制文件	バイナリファイル	바이너리 파일
+No patch available	Brak różnic do pokazania	Aucun correctif disponible	Немає різниці	Sin diferencias	Kein Patch verfügbar	Nessuna patch	没有可用补丁	パッチなし	패치 없음
+File changed again · Save to review	Plik zmienił się ponownie · Zapisz, aby porównać	Fichier encore modifié · Enregistrez pour comparer	Файл знову змінено · Збережіть для перегляду	El archivo volvió a cambiar · Guarda para revisar	Datei erneut geändert · Zum Prüfen speichern	File cambiato ancora · Salva per verificare	文件再次更改 · 保存以查看	ファイルが再変更されました · 保存して確認	파일이 다시 변경됨 · 저장 후 검토
+No shell available	Brak dostępnej powłoki	Aucun shell disponible	Немає оболонки	No hay shell disponible	Keine Shell verfügbar	Nessuna shell disponibile	无可用 Shell	利用可能なシェルなし	사용 가능한 셸 없음
+Can't save workspace	Nie można zapisać ustawień	Impossible d’enregistrer l’espace de travail	Не вдалося зберегти робочий простір	No se puede guardar el espacio de trabajo	Arbeitsbereich konnte nicht gespeichert werden	Impossibile salvare l’area di lavoro	无法保存工作区	ワークスペースを保存できません	작업 공간을 저장할 수 없음
+Unreadable folders: {}	Nieczytelne foldery: {}	Dossiers illisibles : {}	Недоступні теки: {}	Carpetas ilegibles: {}	Nicht lesbare Ordner: {}	Cartelle illeggibili: {}	无法读取的文件夹：{}	読み取れないフォルダー：{}	읽을 수 없는 폴더: {}
+Launch failed	Błąd uruchamiania	Échec du lancement	Не вдалося запустити	Error de inicio	Start fehlgeschlagen	Avvio non riuscito	启动失败	起動失敗	시작 실패
+Script missing	Brak skryptu	Script introuvable	Скрипт відсутній	Falta el script	Skript fehlt	Script mancante	缺少脚本	スクリプトがありません	스크립트 없음
+Couldn't stop process	Nie udało się zatrzymać procesu	Impossible d’arrêter le processus	Не вдалося зупинити процес	No se pudo detener el proceso	Prozess konnte nicht gestoppt werden	Impossibile arrestare il processo	无法停止进程	プロセスを停止できません	프로세스를 중지할 수 없음

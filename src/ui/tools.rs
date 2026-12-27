@@ -45,22 +45,24 @@ impl Launcher {
             (
                 Mode::Scripts,
                 "file-play",
-                format!("Scripts · {running} running"),
+                format!(
+                    "{} · {}",
+                    tr("Scripts"),
+                    i18n::interpolate("{} running", &[&running])
+                ),
             ),
-            (Mode::Files, "files", "Files · Browse repository".to_owned()),
+            (Mode::Files, "files", tr("Files").to_owned()),
             (
                 Mode::Changes,
                 "git-compare",
-                format!(
-                    "Git changes · {changes} {}",
-                    if changes == 1 { "file" } else { "files" }
-                ),
+                format!("Git · {} ({changes})", tr("Changes")),
             ),
             (
                 Mode::Terminals,
                 "square-terminal",
                 format!(
-                    "Terminals · {} open",
+                    "{} ({})",
+                    tr("Terminals"),
                     self.terminals.count(self.selected.as_ref())
                 ),
             ),
@@ -119,9 +121,9 @@ impl Launcher {
             );
         }
         let (glyph, hint) = if collapsed {
-            ("panel-left-open", "Expand tools sidebar")
+            ("panel-left-open", tr("Expand tools sidebar"))
         } else {
-            ("panel-left-close", "Collapse tools sidebar")
+            ("panel-left-close", tr("Collapse tools sidebar"))
         };
         rail.child(div().flex_1()).child(
             icon_button("toggle-tools", glyph, hint, WHITE)
@@ -136,11 +138,11 @@ impl Launcher {
             Mode::Files => true,
             Mode::Changes => false,
         };
-        let title = if files { "Files" } else { "Changes" };
+        let title = if files { tr("Files") } else { tr("Changes") };
         let refresh = if files {
-            "Refresh repository files"
+            tr("Refresh repository files")
         } else {
-            "Refresh Git changes"
+            tr("Refresh Git changes")
         };
         col()
             .size_full()
@@ -176,9 +178,9 @@ impl Launcher {
         }
         if ex.tree.read(cx).entry(0).is_none() {
             return empty(if ex.files_task.is_some() {
-                "Loading files…"
+                tr("Loading files…")
             } else {
-                "No files"
+                tr("No files")
             });
         }
         let owner = cx.weak_entity();
@@ -250,21 +252,21 @@ impl Launcher {
         let committing = matches!(state.busy, Some(git::Action::Commit { .. }));
         let blocked = state.summary.as_ref().is_some_and(|s| s.blocked);
         let hint = if blocked {
-            "Resolve conflicts or unsupported paths in Git first"
+            tr("Resolve conflicts or unsupported paths in Git first")
         } else if state.busy.is_some() {
-            "Git operation in progress"
+            tr("Git operation in progress")
         } else if staged == 0 {
-            "Check a file to stage it first"
+            tr("Check a file to stage it first")
         } else if message.trim().is_empty() {
-            "Enter a commit message"
+            tr("Enter a commit message")
         } else {
             ""
         };
         let upstream = state.summary.as_ref().and_then(|s| s.upstream.as_deref());
         let mut actions = row().flex_wrap().gap_1();
-        for (push, title) in [(false, "Commit"), (true, "Commit and push")] {
+        for (push, title) in [(false, tr("Commit")), (true, tr("Commit and push"))] {
             let reason = if push && upstream.is_none() {
-                "Set an upstream branch in Git to enable pushing"
+                tr("Set an upstream branch in Git to enable pushing")
             } else {
                 hint
             };
@@ -272,9 +274,12 @@ impl Launcher {
             let tip = if !enabled {
                 reason.to_owned()
             } else if let Some(target) = upstream.filter(|_| push) {
-                format!("Commit staged changes and push all outgoing commits to {target}")
+                i18n::interpolate(
+                    "Commit staged changes and push all outgoing commits to {}",
+                    &[&target],
+                )
             } else {
-                "Commit staged changes locally".to_owned()
+                tr("Commit staged changes locally").to_owned()
             };
             let message = message.clone();
             actions = actions.child(
@@ -313,11 +318,11 @@ impl Launcher {
         let status = if let Some(action) = &state.busy {
             format!("{}…", action.label())
         } else if let Some(status) = state.commit_status.filter(|_| message.is_empty()) {
-            status.to_owned()
+            tr(status).to_owned()
         } else if staged == 1 {
-            "1 file staged".to_owned()
+            tr("1 file staged").to_owned()
         } else {
-            format!("{staged} files staged")
+            i18n::interpolate("{} files staged", &[&staged])
         };
         col()
             .flex_shrink_0()
@@ -345,9 +350,9 @@ impl Launcher {
         let state = self.repo().and_then(|r| self.repositories.get(r));
         let Some((state, summary)) = state.and_then(|r| Some((r, r.summary.as_ref()?))) else {
             return empty(if state.is_some_and(|r| r.error.is_some()) {
-                "Git unavailable"
+                tr("Git unavailable")
             } else {
-                "Checking Git…"
+                tr("Checking Git…")
             });
         };
         let panel = col().flex_1();
@@ -357,9 +362,9 @@ impl Launcher {
             return panel
                 .child(
                     empty(if summary.dirty() {
-                        "No previewable paths"
+                        tr("No previewable paths")
                     } else {
-                        "Working tree clean"
+                        tr("Working tree clean")
                     })
                     .flex_1(),
                 )
@@ -426,15 +431,15 @@ impl Launcher {
                             mixed,
                         } => {
                             let title = if group == 0 {
-                                "Changes"
+                                tr("Changes")
                             } else {
-                                "Unversioned Files"
+                                tr("Unversioned Files")
                             };
                             let snapshot = summary.clone();
                             let hint = if checked {
-                                "Unstage all files in this group"
+                                tr("Unstage all files in this group")
                             } else {
-                                "Stage all files in this group, including remaining edits"
+                                tr("Stage all files in this group, including remaining edits")
                             };
                             return row()
                                 .h(px(32.))
@@ -523,11 +528,11 @@ impl Launcher {
                         None => change.path.clone(),
                     };
                     let hint = if partial {
-                        "Partially staged · Check to stage remaining edits"
+                        tr("Partially staged · Check to stage remaining edits")
                     } else if change.staged {
-                        "Unstage file"
+                        tr("Unstage file")
                     } else {
-                        "Stage entire file"
+                        tr("Stage entire file")
                     };
                     row()
                         .w_full()
@@ -619,8 +624,8 @@ impl Launcher {
         let conflicts = matches!(review.proposal, Proposal::Conflicts) && merge;
         let remaining = review.unresolved(cx);
         let mut header = header.child(
-            button("back-to-draft", "arrow-left", "Draft", WHITE)
-                .tooltip(project_tip("Return to your draft without saving"))
+            button("back-to-draft", "arrow-left", tr("Draft"), WHITE)
+                .tooltip(project_tip(tr("Return to your draft without saving")))
                 .on_click(cx.listener(|app, _, _, cx| app.review_page(Page::Editor, cx))),
         );
         if !conflicts {
@@ -630,9 +635,9 @@ impl Launcher {
                     "compare-mode",
                     if split { "rows-2" } else { "columns-2" },
                     if split {
-                        "Show unified diff"
+                        tr("Show unified diff")
                     } else {
-                        "Show side-by-side diff"
+                        tr("Show side-by-side diff")
                     },
                     BLUE,
                 )
@@ -653,8 +658,8 @@ impl Launcher {
         }
         let mut tabs = bar().h(px(40.)).gap_1().bg(rgb(HEADER));
         for (page, id, glyph, label) in [
-            (Page::External, "disk-changes", "file-diff", "On disk"),
-            (Page::Merge, "merge", "git-merge", "Merge"),
+            (Page::External, "disk-changes", "file-diff", tr("On disk")),
+            (Page::Merge, "merge", "git-merge", tr("Merge")),
         ] {
             if page == Page::Merge && review.merged.is_none() {
                 continue;
@@ -667,19 +672,20 @@ impl Launcher {
             );
         }
         let info = match (&review.proposal, merge) {
-            (Proposal::Unavailable(e), _) => format!("Merge unavailable · {e}"),
-            (_, false) => "Last saved → On disk · Your draft is unchanged".into(),
-            (Proposal::Conflicts, true) => {
-                format!("Current = your draft · Incoming = on disk · {remaining} unresolved")
-            }
+            (Proposal::Unavailable(e), _) => format!("{} · {e}", tr("Merge unavailable")),
+            (_, false) => tr("Last saved → On disk · Your draft is unchanged").into(),
+            (Proposal::Conflicts, true) => i18n::interpolate(
+                "Current = your draft · Incoming = on disk · {} unresolved",
+                &[&remaining],
+            ),
             (Proposal::Clean(_), true) => {
-                "On disk → Proposed merge · Apply to review in the editor".into()
+                tr("On disk → Proposed merge · Apply to review in the editor").into()
             }
         };
         if merge && remaining == 0 {
             tabs = tabs.child(div().flex_1()).child(
-                button("apply-merge", "check", "Apply", RUN)
-                    .tooltip(project_tip("Apply to the editor without saving"))
+                button("apply-merge", "check", tr("Apply"), RUN)
+                    .tooltip(project_tip(tr("Apply to the editor without saving")))
                     .on_click(cx.listener(|app, _, win, cx| app.apply_merge(win, cx))),
             );
         }
@@ -707,7 +713,7 @@ impl Launcher {
     fn file_view(&self, cx: &mut Context<Self>) -> Div {
         let ex = &self.explorer;
         let Some(path) = self.file_path() else {
-            return empty("Select a file to preview");
+            return empty(tr("Select a file to preview"));
         };
         let name = ex.file.clone().unwrap();
         let mut header = bar().child(icon("file-code", MUTED)).child(
@@ -720,23 +726,23 @@ impl Launcher {
             return col().size_full().child(header).child(empty(
                 ex.file_error
                     .clone()
-                    .unwrap_or_else(|| "Loading file…".into()),
+                    .unwrap_or_else(|| tr("Loading file…").into()),
             ));
         };
         if doc.editing {
             let dirty = doc.dirty;
             let (status, color) = if doc.review.is_some() {
-                ("Changed on disk", DIRTY)
+                (tr("Changed on disk"), DIRTY)
             } else if doc.saving {
-                ("Saving…", BLUE)
+                (tr("Saving…"), BLUE)
             } else if doc.error.is_some() {
-                ("Save failed", RED)
+                (tr("Save failed"), RED)
             } else if doc.manual_only {
-                ("Save manually", DIRTY)
+                (tr("Save manually"), DIRTY)
             } else if dirty {
-                ("Modified", DIRTY)
+                (tr("Modified"), DIRTY)
             } else {
-                ("Saved", RUN)
+                (tr("Saved"), RUN)
             };
             let reviewing = doc.review.as_ref().is_some_and(|r| r.page != Page::Editor);
             header = header
@@ -753,9 +759,9 @@ impl Launcher {
                             "x"
                         },
                         if doc.review.is_some() {
-                            "Discard draft and reload from disk"
+                            tr("Discard draft and reload from disk")
                         } else {
-                            "Exit editing"
+                            tr("Exit editing")
                         },
                         MUTED,
                     )
@@ -777,9 +783,9 @@ impl Launcher {
                             let path = path.clone();
                             dialog
                                 .confirm()
-                                .title("Discard unsaved edits?")
+                                .title(tr("Discard unsaved edits?"))
                                 .description(name.clone())
-                                .ok_text("Discard")
+                                .ok_text(tr("Discard"))
                                 .on_ok(move |_, _, cx| {
                                     let _ = owner.update(cx, |app, cx| {
                                         app.explorer.documents.remove(&path);
@@ -797,12 +803,12 @@ impl Launcher {
                     return self.review_view(header, review, cx);
                 }
                 header = header
-                    .child(button("review", "file-diff", "Review", BLUE).on_click(
+                    .child(button("review", "file-diff", tr("Review"), BLUE).on_click(
                         cx.listener(|app, _, _, cx| app.review_page(Page::External, cx)),
                     ));
             } else {
                 header = header.child(
-                    button("save-file", "save", "Save", BLUE)
+                    button("save-file", "save", tr("Save"), BLUE)
                         .on_click(cx.listener(|app, _, _, cx| app.save_document(cx))),
                 );
             }
@@ -815,7 +821,7 @@ impl Launcher {
                 .cloned()
             {
                 header = header.child(
-                    icon_button("file-diff", "git-compare", "View diff", MUTED).on_click(
+                    icon_button("file-diff", "git-compare", tr("View diff"), MUTED).on_click(
                         cx.listener(move |app, _, _, cx| {
                             app.explorer.mode = Mode::Changes;
                             app.load_change(change.clone(), cx);
@@ -823,15 +829,15 @@ impl Launcher {
                     ),
                 );
             }
-            header = header.child(button("edit", "pencil", "Edit", BLUE).on_click(cx.listener(
-                move |app, _, win, cx| {
+            header = header.child(button("edit", "pencil", tr("Edit"), BLUE).on_click(
+                cx.listener(move |app, _, win, cx| {
                     if let Some(doc) = app.explorer.documents.get_mut(&path) {
                         doc.editing = true;
                         doc.editor.read(cx).focus_handle(cx).focus(win, cx);
                         cx.notify();
                     }
-                },
-            )));
+                }),
+            ));
         }
         col()
             .size_full()
@@ -860,23 +866,23 @@ impl Launcher {
     fn change_view(&self, cx: &mut Context<Self>) -> Div {
         let ex = &self.explorer;
         let Some(change) = &ex.change else {
-            return empty("No change selected");
+            return empty(tr("No change selected"));
         };
         let title = format!(
             "{} · {}",
             if change.staged {
-                "Staged"
+                tr("Staged")
             } else if change.kind == '?' {
-                "Unversioned"
+                tr("Unversioned")
             } else {
-                "Unstaged"
+                tr("Unstaged")
             },
             change.path
         );
         let (glyph, hint) = if ex.split {
-            ("rows-2", "Show unified diff")
+            ("rows-2", tr("Show unified diff"))
         } else {
-            ("columns-2", "Show side-by-side diff")
+            ("columns-2", tr("Show side-by-side diff"))
         };
         let mut header = bar()
             .child(icon("file-diff", MUTED))
@@ -910,7 +916,7 @@ impl Launcher {
         if change.kind != 'D' {
             let name = change.path.clone();
             header = header.child(
-                button("open-file", "file-code", "Open file", BLUE).on_click(cx.listener(
+                button("open-file", "file-code", tr("Open file"), BLUE).on_click(cx.listener(
                     move |app, _, _, cx| {
                         app.switch_mode(Mode::Files, cx);
                         app.load_file(name.clone(), cx);
@@ -935,16 +941,16 @@ impl Launcher {
                 other.clone()
             };
             let switch = if change.staged {
-                "View unstaged"
+                tr("View unstaged")
             } else {
-                "View staged"
+                tr("View staged")
             };
             panel =
                 panel.child(
                     bar()
                         .h(px(36.))
                         .gap_1()
-                        .child(label("Partially staged").flex_1())
+                        .child(label(tr("Partially staged")).flex_1())
                         .child(button("other-diff", "git-compare", switch, BLUE).on_click(
                             cx.listener(move |app, _, _, cx| {
                                 app.load_change(other.clone(), cx);
@@ -953,7 +959,7 @@ impl Launcher {
                         ))
                         .when(state.busy.is_none() && !summary.blocked, |el| {
                             el.child(
-                                button("unstage-partial", "minus", "Unstage", WHITE).on_click(
+                                button("unstage-partial", "minus", tr("Unstage"), WHITE).on_click(
                                     cx.listener(move |app, _, _, cx| {
                                         app.run_git(git::Action::Toggle(vec![staged.clone()]), cx)
                                     }),
@@ -974,7 +980,7 @@ impl Launcher {
             panel = panel.child(empty(
                 ex.diff_error
                     .clone()
-                    .unwrap_or_else(|| "Loading changes…".to_owned()),
+                    .unwrap_or_else(|| tr("Loading changes…").to_owned()),
             ));
         }
         panel

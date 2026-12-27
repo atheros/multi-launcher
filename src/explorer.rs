@@ -157,7 +157,7 @@ fn source(repo: &Path, path: &Path) -> Result<String> {
         bytes.len() as u64 <= FILE_LIMIT,
         "File exceeds the 2 MiB preview limit"
     );
-    ensure!(!bytes.contains(&0), "Binary file");
+    ensure!(!bytes.contains(&0), tr("Binary file"));
     Ok(String::from_utf8(bytes)?)
 }
 
@@ -171,7 +171,7 @@ impl Prepared {
         // Recheck immediately before replacement, including after a slow write.
         ensure!(
             source(repo, path)? == original,
-            "File changed again · Save to review"
+            tr("File changed again · Save to review")
         );
         if let Some(temp) = self.temp {
             temp.persist(path)?;
@@ -198,7 +198,7 @@ fn preflight(repo: &Path, path: &Path, original: &str, value: &str) -> Result<Pr
 
 fn prepare_save(path: &Path, original: &str, value: &str) -> Result<Prepared> {
     let permissions = path.symlink_metadata()?.permissions();
-    ensure!(!permissions.readonly(), "File is read-only");
+    ensure!(!permissions.readonly(), tr("File is read-only"));
     let mut text = value.to_owned();
     if original.contains("\r\n") {
         ensure!(
@@ -614,7 +614,7 @@ impl Launcher {
                     let patch = git::patch(&repo, &change)?;
                     let files =
                         DiffFile::parse(&patch).map_err(|e| anyhow::anyhow!("{}", e.message()))?;
-                    ensure!(!files.is_empty(), "No patch available");
+                    ensure!(!files.is_empty(), tr("No patch available"));
                     Ok::<_, anyhow::Error>((patch, files))
                 })
                 .await;

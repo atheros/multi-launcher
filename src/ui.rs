@@ -55,6 +55,28 @@ pub fn configure(cx: &mut App) {
 fn row() -> Div {
     div().flex().flex_row().items_center().gap_2()
 }
+fn language_picker(
+    code: &str,
+    select: impl Fn(&'static str, &mut Window, &mut App) + Clone + 'static,
+) -> Div {
+    let current = i18n::language(code);
+    row().justify_between().child(label(tr("Language"))).child(
+        Button::new("language")
+            .label(i18n::LANGUAGES[current].1)
+            .icon(IconName::ChevronDown)
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+                for (i, (code, name)) in i18n::LANGUAGES.into_iter().enumerate() {
+                    let select = select.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(name)
+                            .checked(i == current)
+                            .on_click(move |_, win, cx| select(code, win, cx)),
+                    );
+                }
+                menu
+            }),
+    )
+}
 fn col() -> Div {
     div().flex().flex_col().min_h_0().min_w_0()
 }
@@ -170,17 +192,17 @@ impl Launcher {
             .border_color(rgb(EDGE))
             .px_3()
             .child(muted(if self.scanning {
-                "Scanning folders…".into()
+                tr("Scanning folders…").into()
             } else {
-                format!(
-                    "{repos} repositories  ·  {} subprojects",
-                    self.projects.len() - repos
+                i18n::interpolate(
+                    "{} repositories  ·  {} subprojects",
+                    &[&repos, &(self.projects.len() - repos)],
                 )
             }))
             .child(div().flex_1())
             .when(self.panels.maximized, |el| {
                 el.child(
-                    button("restore", "minimize", "Restore panels", BLUE).on_click(
+                    button("restore", "minimize", tr("Restore Panels"), BLUE).on_click(
                         cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx)),
                     ),
                 )
@@ -195,7 +217,9 @@ impl Launcher {
                     .rounded_sm()
                     .hover(|s| s.bg(rgb(HOVER)))
                     .child(dot(color))
-                    .child(muted(format!("{running} running")).text_color(rgb(color)))
+                    .child(
+                        muted(i18n::interpolate("{} running", &[&running])).text_color(rgb(color)),
+                    )
                     .on_click(cx.listener(|app, _, win, cx| {
                         app.execute(Command::Tab(Filter::Running), win, cx)
                     })),
@@ -220,7 +244,7 @@ impl Launcher {
                         .h(px(88.))
                         .justify_center()
                         .child(icon("folder-open", MUTED))
-                        .child(muted("No folders added")),
+                        .child(muted(tr("No folders added"))),
                 )
             })
             .children(roots.iter().enumerate().map(|(i, path)| {
@@ -247,7 +271,7 @@ impl Launcher {
                             Button::new(("remove", i))
                                 .small()
                                 .ghost()
-                                .label("Remove")
+                                .label(tr("Remove"))
                                 .accessibility_label(format!("Remove {full_path}"))
                                 .on_click(move |_, _, cx| {
                                     owner.update(cx, |app, cx| {
@@ -276,17 +300,17 @@ impl Launcher {
                 .border_color(rgb(EDGE))
                 .text_color(rgb(WHITE))
                 .text_size(px(14.))
-                .title("Project folders")
-                .child(muted(
+                .title(tr("Project folders"))
+                .child(muted(tr(
                     "Multi Launcher scans these folders and their subfolders for Git repositories.",
-                ))
+                )))
                 .child(list)
                 .when(live, |dialog| {
                     dialog.child(
                         row()
                             .mt_3()
                             .child(icon("circle-alert", DIRTY))
-                            .child(muted("Stop running scripts before removing folders.")),
+                            .child(muted(tr("Stop running scripts before removing folders."))),
                     )
                 })
                 .footer(
@@ -294,7 +318,7 @@ impl Launcher {
                         .child(
                             Button::new("add-folder")
                                 .icon(IconName::Plus)
-                                .label("Add folder")
+                                .label(tr("Add folder"))
                                 .on_click(move |_, _, cx| {
                                     owner.update(cx, |app, cx| app.add_folder(cx))
                                 }),
@@ -304,7 +328,7 @@ impl Launcher {
                             Button::new("done")
                                 .track_focus(&done)
                                 .primary()
-                                .label("Done")
+                                .label(tr("Done"))
                                 .on_click(|_, window, cx| window.close_dialog(cx)),
                         ),
                 )
@@ -320,227 +344,232 @@ impl Launcher {
         let empty = self.tree.read(cx).entry(0).is_none();
         let owner = cx.weak_entity();
         let menu_owner = owner.clone();
-        let rows =
-            tree(&self.tree, move |ix, entry, selected, _, cx| {
-                let item = entry.item();
-                let path = std::path::Path::new(item.id.as_ref() as &str);
-                let Some(entity) = owner.upgrade() else {
-                    return ListItem::new(ix);
-                };
-                let app = entity.read(cx);
-                let Some(node) = app.nav.nodes.get(path) else {
-                    return ListItem::new(ix);
-                };
-                let tree = app.tree_tabs.contains(&app.filter);
-                let (glyph, description) = match node.kind {
-                    Kind::Root => ("hard-drive", "Scan folder"),
-                    Kind::Folder => (
-                        if entry.is_expanded() {
-                            "folder-open"
+        let rows = tree(&self.tree, move |ix, entry, selected, _, cx| {
+            let item = entry.item();
+            let path = std::path::Path::new(item.id.as_ref() as &str);
+            let Some(entity) = owner.upgrade() else {
+                return ListItem::new(ix);
+            };
+            let app = entity.read(cx);
+            let Some(node) = app.nav.nodes.get(path) else {
+                return ListItem::new(ix);
+            };
+            let tree = app.tree_tabs.contains(&app.filter);
+            let (glyph, description) = match node.kind {
+                Kind::Root => ("hard-drive", tr("Scan folder")),
+                Kind::Folder => (
+                    if entry.is_expanded() {
+                        "folder-open"
+                    } else {
+                        "folder"
+                    },
+                    tr("Folder"),
+                ),
+                Kind::Repository => ("square-terminal", tr("Git repository")),
+                Kind::Multi => ("network", tr("Git repository with subprojects")),
+                Kind::Package => ("file-text", tr("Subproject")),
+            };
+            let tint = if selected {
+                BLUE
+            } else if matches!(node.kind, Kind::Multi | Kind::Root) {
+                0xa6c5fa
+            } else {
+                MUTED
+            };
+            let running = app
+                .sessions
+                .iter()
+                .filter(|(k, s)| {
+                    s.live
+                        && if tree {
+                            k.0.starts_with(path)
                         } else {
-                            "folder"
-                        },
-                        "Folder",
-                    ),
-                    Kind::Repository => ("square-terminal", "Git repository"),
-                    Kind::Multi => ("network", "Git repository with subprojects"),
-                    Kind::Package => ("file-text", "Subproject"),
-                };
-                let tint = if selected {
-                    BLUE
-                } else if matches!(node.kind, Kind::Multi | Kind::Root) {
-                    0xa6c5fa
+                            k.0 == path
+                        }
+                })
+                .count();
+            let mut line = row().flex_1().min_w_0().gap_0().h_full();
+            if entry.is_folder() {
+                let (arrow, hint) = if entry.is_expanded() {
+                    ("chevron-down", tr("Collapse"))
                 } else {
-                    MUTED
+                    ("chevron-right", tr("Expand"))
                 };
-                let running = app
-                    .sessions
-                    .iter()
-                    .filter(|(k, s)| {
-                        s.live
-                            && if tree {
-                                k.0.starts_with(path)
-                            } else {
-                                k.0 == path
-                            }
-                    })
-                    .count();
-                let mut line = row().flex_1().min_w_0().gap_0().h_full();
-                if entry.is_folder() {
-                    let (arrow, hint) = if entry.is_expanded() {
-                        ("chevron-down", "Collapse")
-                    } else {
-                        ("chevron-right", "Expand")
-                    };
-                    line = line.child(hint_icon("expand", arrow, MUTED, 13., hint));
-                } else if tree {
-                    line = line.child(div().w(px(18.)).flex_shrink_0());
-                }
-                line = line
-                    .child(hint_icon("kind", glyph, tint, 15., description))
-                    .child(
-                        text(item.label.clone())
-                            .text_size(px(13.))
-                            .flex_1()
-                            .mx_1()
-                            .id("path")
-                            .tooltip(project_tip(path.display().to_string())),
-                    );
-                if app.filter == Filter::All && app.workspace.active.contains(path) {
-                    line = line.child(hint_icon("active", "star-fill", BLUE, 13., "In Favorites"));
-                }
-                if let Some(repo) = &node.repo {
-                    let (mark, color, tip) = match app.git.get(repo) {
-                        Some(Some(true)) => (
-                            "circle-alert",
-                            DIRTY,
-                            "Git · Uncommitted changes or untracked files",
-                        ),
-                        Some(Some(false)) => ("circle-check", MUTED, "Git · Clean working tree"),
-                        Some(None) => ("minus", DIM, "Git · Status unavailable"),
-                        None => ("minus", DIM, "Git · Checking status…"),
-                    };
-                    line = line.child(hint_icon(
-                        "git",
-                        mark,
-                        color,
-                        14.,
-                        format!("{tip} · {}", projects::name(repo)),
-                    ));
-                }
-                if running > 0 {
-                    let suffix = if running == 1 {
-                        "script running"
-                    } else {
-                        "scripts running"
-                    };
-                    line = line.child(hint_icon(
-                        "live",
-                        "play",
-                        RUN,
-                        13.,
-                        format!("{running} {suffix} in {}", node.label),
-                    ));
-                } else if node.repo.is_some() {
-                    line = line.child(hint_icon(
-                        "live",
-                        "square",
-                        DIM,
-                        13.,
-                        "Idle · No scripts running",
-                    ));
-                }
-                ListItem::new(ix)
-                    .h(px(32.))
-                    .pl(px(3. + entry.depth() as f32 * 13.))
-                    .pr_1()
-                    .rounded_md()
-                    .when(selected, |s| s.bg(rgb(SELECT)))
-                    .child(line)
-            })
-            .context_menu(move |_, entry, menu, _, cx| {
-                let Some(entity) = menu_owner.upgrade() else {
-                    return menu;
+                line = line.child(hint_icon("expand", arrow, MUTED, 13., hint));
+            } else if tree {
+                line = line.child(div().w(px(18.)).flex_shrink_0());
+            }
+            line = line
+                .child(hint_icon("kind", glyph, tint, 15., description))
+                .child(
+                    text(item.label.clone())
+                        .text_size(px(13.))
+                        .flex_1()
+                        .mx_1()
+                        .id("path")
+                        .tooltip(project_tip(path.display().to_string())),
+                );
+            if app.filter == Filter::All && app.workspace.active.contains(path) {
+                line = line.child(hint_icon(
+                    "active",
+                    "star-fill",
+                    BLUE,
+                    13.,
+                    tr("In Favorites"),
+                ));
+            }
+            if let Some(repo) = &node.repo {
+                let (mark, color, tip) = match app.git.get(repo) {
+                    Some(Some(true)) => (
+                        "circle-alert",
+                        DIRTY,
+                        tr("Git · Uncommitted changes or untracked files"),
+                    ),
+                    Some(Some(false)) => ("circle-check", MUTED, tr("Git · Clean working tree")),
+                    Some(None) => ("minus", DIM, tr("Git · Status unavailable")),
+                    None => ("minus", DIM, tr("Git · Checking status…")),
                 };
-                let app = entity.read(cx);
-                let path = PathBuf::from(entry.item().id.as_ref() as &str);
-                let Some(node) = app.nav.nodes.get(&path) else {
-                    return menu;
+                line = line.child(hint_icon(
+                    "git",
+                    mark,
+                    color,
+                    14.,
+                    format!("{tip} · {}", projects::name(repo)),
+                ));
+            }
+            if running > 0 {
+                line = line.child(hint_icon(
+                    "live",
+                    "play",
+                    RUN,
+                    13.,
+                    format!("{} · {} ({running})", node.label, tr("Running Scripts")),
+                ));
+            } else if node.repo.is_some() {
+                line = line.child(hint_icon(
+                    "live",
+                    "square",
+                    DIM,
+                    13.,
+                    tr("Idle · No scripts running"),
+                ));
+            }
+            ListItem::new(ix)
+                .h(px(32.))
+                .pl(px(3. + entry.depth() as f32 * 13.))
+                .pr_1()
+                .rounded_md()
+                .when(selected, |s| s.bg(rgb(SELECT)))
+                .child(line)
+        })
+        .context_menu(move |_, entry, menu, _, cx| {
+            let Some(entity) = menu_owner.upgrade() else {
+                return menu;
+            };
+            let app = entity.read(cx);
+            let path = PathBuf::from(entry.item().id.as_ref() as &str);
+            let Some(node) = app.nav.nodes.get(&path) else {
+                return menu;
+            };
+            let mut menu = menu;
+            if node.repo.is_some() {
+                let stars = app.filter == Filter::All;
+                let (label, glyph) = if app.workspace.active.contains(&path) {
+                    (
+                        tr("Remove from Favorites"),
+                        if stars {
+                            IconName::StarOff
+                        } else {
+                            IconName::Minus
+                        },
+                    )
+                } else {
+                    (
+                        tr("Add to Favorites"),
+                        if stars {
+                            IconName::Star
+                        } else {
+                            IconName::Plus
+                        },
+                    )
                 };
-                let mut menu = menu;
-                if node.repo.is_some() {
-                    let stars = app.filter == Filter::All;
-                    let (label, glyph) = if app.workspace.active.contains(&path) {
-                        (
-                            "Remove from Favorites",
-                            if stars {
-                                IconName::StarOff
-                            } else {
-                                IconName::Minus
-                            },
-                        )
-                    } else {
-                        (
-                            "Add to Favorites",
-                            if stars {
-                                IconName::Star
-                            } else {
-                                IconName::Plus
-                            },
-                        )
-                    };
-                    let target = path.clone();
-                    let owner = menu_owner.clone();
-                    menu =
-                        menu.item(PopupMenuItem::new(label).icon(glyph).on_click(
-                            move |_, _, cx| {
+                let target = path.clone();
+                let owner = menu_owner.clone();
+                menu = menu
+                    .item(
+                        PopupMenuItem::new(label)
+                            .icon(glyph)
+                            .on_click(move |_, _, cx| {
                                 let _ = owner
                                     .update(cx, |app, cx| app.toggle_active(target.clone(), cx));
-                            },
-                        ))
-                        .separator();
-                }
-                let folder = path.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(menus::OPEN_FOLDER)
-                        .icon(IconName::FolderOpen)
-                        .on_click(move |_, _, cx| cx.open_with_system(&folder)),
-                );
-                for (title, editor) in [("Open in Terminal", false), ("Open in Editor", true)] {
-                    let target = path.clone();
-                    let owner = menu_owner.clone();
-                    menu = menu.item(PopupMenuItem::new(title).on_click(move |_, _, cx| {
-                        let _ = owner.update(cx, |app, cx| {
-                            app.open_tool(&target, editor);
-                            cx.notify();
-                        });
-                    }));
-                }
-                menu = menu
-                    .separator()
-                    .item(copy_item("Copy Path", path.display().to_string()));
-                if let Some(repo) = &node.repo {
-                    let owner = menu_owner.clone();
-                    let target = path.clone();
-                    let busy = app.repositories.get(repo).is_some_and(|s| s.busy.is_some());
-                    menu = menu.separator().item(
-                        PopupMenuItem::new("Git Pull (fast-forward only)")
-                            .disabled(busy)
-                            .on_click(move |_, _, cx| {
-                                let _ = owner.update(cx, |app, cx| {
-                                    app.select(target.clone(), cx);
-                                    app.rebuild(cx);
-                                    app.run_git(git::Action::Pull, cx);
-                                });
                             }),
-                    );
-                    if repo != &path {
-                        let root = repo.clone();
-                        menu = menu
-                            .item(
-                                PopupMenuItem::new("Open Git repository folder")
-                                    .icon(IconName::Folder)
-                                    .on_click(move |_, _, cx| cx.open_with_system(&root)),
-                            )
-                            .item(copy_item(
-                                "Copy Git repository path",
-                                repo.display().to_string(),
-                            ));
-                    }
-                    if let Some(link) = app.github.get(repo) {
-                        let url = link.clone();
-                        menu = menu
-                            .separator()
-                            .item(
-                                PopupMenuItem::new("Open on GitHub")
-                                    .icon(IconName::Github)
-                                    .on_click(move |_, _, cx| cx.open_url(&url)),
-                            )
-                            .item(copy_item("Copy GitHub URL", link.clone()));
-                    }
+                    )
+                    .separator();
+            }
+            let folder = path.clone();
+            menu = menu.item(
+                PopupMenuItem::new(tr(menus::OPEN_FOLDER))
+                    .icon(IconName::FolderOpen)
+                    .on_click(move |_, _, cx| cx.open_with_system(&folder)),
+            );
+            for (title, editor) in [
+                (tr("Open in Terminal"), false),
+                (tr("Open in Editor"), true),
+            ] {
+                let target = path.clone();
+                let owner = menu_owner.clone();
+                menu = menu.item(PopupMenuItem::new(title).on_click(move |_, _, cx| {
+                    let _ = owner.update(cx, |app, cx| {
+                        app.open_tool(&target, editor);
+                        cx.notify();
+                    });
+                }));
+            }
+            menu = menu
+                .separator()
+                .item(copy_item(tr("Copy Path"), path.display().to_string()));
+            if let Some(repo) = &node.repo {
+                let owner = menu_owner.clone();
+                let target = path.clone();
+                let busy = app.repositories.get(repo).is_some_and(|s| s.busy.is_some());
+                menu = menu.separator().item(
+                    PopupMenuItem::new(tr("Pull · Fast-forward only"))
+                        .disabled(busy)
+                        .on_click(move |_, _, cx| {
+                            let _ = owner.update(cx, |app, cx| {
+                                app.select(target.clone(), cx);
+                                app.rebuild(cx);
+                                app.run_git(git::Action::Pull, cx);
+                            });
+                        }),
+                );
+                if repo != &path {
+                    let root = repo.clone();
+                    menu = menu
+                        .item(
+                            PopupMenuItem::new(tr("Open Git repository folder"))
+                                .icon(IconName::Folder)
+                                .on_click(move |_, _, cx| cx.open_with_system(&root)),
+                        )
+                        .item(copy_item(
+                            tr("Copy Repository Path"),
+                            repo.display().to_string(),
+                        ));
                 }
-                menu
-            });
+                if let Some(link) = app.github.get(repo) {
+                    let url = link.clone();
+                    menu = menu
+                        .separator()
+                        .item(
+                            PopupMenuItem::new(tr("Open on GitHub"))
+                                .icon(IconName::Github)
+                                .on_click(move |_, _, cx| cx.open_url(&url)),
+                        )
+                        .item(copy_item(tr("Copy GitHub URL"), link.clone()));
+                }
+            }
+            menu
+        });
         col()
             .size_full()
             .bg(rgb(PANEL))
@@ -549,16 +578,16 @@ impl Launcher {
             .child(
                 bar()
                     .border_b_0()
-                    .child(text("Projects").font_weight(FontWeight::SEMIBOLD))
+                    .child(text(tr("Projects")).font_weight(FontWeight::SEMIBOLD))
                     .child(div().flex_1())
                     .child(
                         icon_button(
                             "scan",
                             "refresh-cw",
                             if scanning {
-                                "Scanning…"
+                                tr("Scanning…")
                             } else {
-                                "Rescan projects"
+                                tr("Rescan Projects")
                             },
                             if scanning { BLUE } else { MUTED },
                         )
@@ -571,24 +600,24 @@ impl Launcher {
                             .ghost()
                             .small()
                             .icon(IconName::Ellipsis)
-                            .tooltip("Project options")
+                            .tooltip(tr("Project options"))
                             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-                                menu.menu("Add Project Folder…", Box::new(Command::Add))
-                                    .menu("Manage Project Folders…", Box::new(Command::Folders))
+                                menu.menu(tr("Add Project Folder…"), Box::new(Command::Add))
+                                    .menu(tr("Manage Project Folders…"), Box::new(Command::Folders))
                                     .separator()
                                     .menu_with_disabled(
-                                        "Rescan Projects",
+                                        tr("Rescan Projects"),
                                         Box::new(Command::Scan),
                                         scanning,
                                     )
                                     .separator()
                                     .item(
-                                        PopupMenuItem::new("Flat List")
+                                        PopupMenuItem::new(tr("Flat List"))
                                             .checked(!tree_view)
                                             .action(Box::new(Command::Tree(false))),
                                     )
                                     .item(
-                                        PopupMenuItem::new("Tree")
+                                        PopupMenuItem::new(tr("Tree"))
                                             .checked(tree_view)
                                             .action(Box::new(Command::Tree(true))),
                                     )
@@ -603,7 +632,7 @@ impl Launcher {
                             "search",
                             MUTED,
                             15.,
-                            "Find a project by name or path",
+                            tr("Find a project by name or path"),
                         ))
                         .cleanable(true),
                 ),
@@ -611,9 +640,9 @@ impl Launcher {
             .child(
                 row().gap_1().p_3().children(
                     [
-                        (Filter::Active, "Favorites"),
-                        (Filter::Running, "Running"),
-                        (Filter::All, "All"),
+                        (Filter::Active, tr("Favorites")),
+                        (Filter::Running, tr("Running")),
+                        (Filter::All, tr("All")),
                     ]
                     .into_iter()
                     .map(|(filter, title)| {
@@ -658,15 +687,15 @@ impl Launcher {
                     .when(empty, |el| {
                         el.child(
                             muted(if self.scanning {
-                                "Scanning folders…"
+                                tr("Scanning folders…")
                             } else if !self.search.read(cx).value().trim().is_empty() {
-                                "No matching projects"
+                                tr("No matching projects")
                             } else if self.filter == Filter::Active {
-                                "Open All to star your favorite projects"
+                                tr("Open All to star your favorite projects")
                             } else if self.filter == Filter::Running {
-                                "No running scripts"
+                                tr("Idle · No scripts running")
                             } else {
-                                "No projects found"
+                                tr("No projects found")
                             })
                             .p_2(),
                         )
@@ -682,11 +711,11 @@ impl Launcher {
             .border_color(rgb(EDGE))
             .child(
                 bar()
-                    .child(text("Scripts").font_weight(FontWeight::SEMIBOLD))
+                    .child(text(tr("Scripts")).font_weight(FontWeight::SEMIBOLD))
                     .child(muted(self.scripts.len().to_string()))
                     .child(div().flex_1())
                     .child(
-                        icon_button("reload", "refresh-cw", "Refresh scripts", MUTED).on_click(
+                        icon_button("reload", "refresh-cw", tr("Refresh Scripts"), MUTED).on_click(
                             cx.listener(|app, _, _, cx| {
                                 app.notice.clear();
                                 if let Some(path) = app.selected.clone() {
@@ -706,9 +735,9 @@ impl Launcher {
                     .when(self.scripts.is_empty(), |el| {
                         el.child(
                             muted(if self.scripts_task.is_some() {
-                                "Loading scripts…"
+                                tr("Loading scripts…")
                             } else {
-                                "No package scripts"
+                                tr("No package scripts")
                             })
                             .p_2(),
                         )
@@ -791,26 +820,26 @@ impl Launcher {
                                                         });
                                                     })
                                             };
-                                        menu.item(action("Run", Command::Run, live))
+                                        menu.item(action(tr("Run"), Command::Run, live))
                                             .item(action(
-                                                "Restart",
+                                                tr("Restart"),
                                                 Command::Restart,
                                                 !live || !ready,
                                             ))
-                                            .item(action("Stop", Command::Stop, !live))
+                                            .item(action(tr("Stop"), Command::Stop, !live))
                                             .separator()
                                             .item(copy_item(
-                                                "Copy Run Command",
+                                                tr("Copy Run Command"),
                                                 format!("npm run {}", target.1),
                                             ))
                                             .item(copy_item(
-                                                "Copy Script Definition",
+                                                tr("Copy Script Definition"),
                                                 definition.clone(),
                                             ))
                                             .separator()
                                             .item(
                                                 action(
-                                                    "Force Kill…",
+                                                    tr("Force Kill…"),
                                                     Command::Kill,
                                                     !live || !ready,
                                                 )
@@ -851,21 +880,21 @@ impl Launcher {
                     .child(console.view.clone())
                     .context_menu(move |menu, _, _| {
                         menu.action_context(focus.clone())
-                            .menu("Copy", Box::new(boltz_terminal::Copy))
-                            .menu("Paste", Box::new(boltz_terminal::Paste))
-                            .menu("Select All", Box::new(boltz_terminal::SelectAll))
+                            .menu(tr("Copy"), Box::new(boltz_terminal::Copy))
+                            .menu(tr("Paste"), Box::new(boltz_terminal::Paste))
+                            .menu(tr("Select All"), Box::new(boltz_terminal::SelectAll))
                             .separator()
-                            .menu("Find…", Box::new(Command::FindTerminal))
-                            .menu("Clear Terminal", Box::new(boltz_terminal::Clear))
+                            .menu(tr("Find…"), Box::new(Command::FindTerminal))
+                            .menu(tr("Clear Terminal"), Box::new(boltz_terminal::Clear))
                             .when_some(script_live, |menu, live| {
                                 menu.separator()
                                     .menu_with_disabled(
-                                        "Restart Script",
+                                        tr("Restart Script"),
                                         Box::new(Command::Restart),
                                         !live,
                                     )
                                     .item(
-                                        PopupMenuItem::new("Force Kill…")
+                                        PopupMenuItem::new(tr("Force Kill…"))
                                             .danger()
                                             .disabled(!live)
                                             .action(Box::new(Command::Kill)),
@@ -887,8 +916,8 @@ impl Launcher {
                 .justify_center()
                 .gap_3()
                 .child(icon("folder-open", DIM).size(px(32.)))
-                .child(text("Choose a package with scripts"))
-                .child(muted("Expand a repository to see its packages."));
+                .child(text(tr("Choose a package with scripts")))
+                .child(muted(tr("Expand a repository to see its packages.")));
         };
         let session = self.sessions.get(&key);
         let live = session.is_some_and(|s| s.live);
@@ -897,7 +926,11 @@ impl Launcher {
             .child(icon("square-terminal", MUTED))
             .child(text(cmd.clone()).flex_1().font_weight(FontWeight::MEDIUM))
             .when_some(session, |el, s| {
-                el.child(muted(s.status.clone()).text_color(rgb(if live { RUN } else { MUTED })))
+                el.child(muted(tr(&s.status).to_owned()).text_color(rgb(if live {
+                    RUN
+                } else {
+                    MUTED
+                })))
             });
         if live {
             if session.unwrap().console.is_some() {
@@ -905,15 +938,16 @@ impl Launcher {
                     [("Stop", "square", WHITE), ("Restart", "rotate-cw", BLUE)]
                 {
                     let id = key.clone();
-                    controls = controls.child(icon_button(action, glyph, action, color).on_click(
-                        cx.listener(move |app, _, _, cx| app.control(id.clone(), action, cx)),
-                    ));
+                    controls =
+                        controls.child(icon_button(action, glyph, tr(action), color).on_click(
+                            cx.listener(move |app, _, _, cx| app.control(id.clone(), action, cx)),
+                        ));
                 }
             }
         } else if session.is_some() {
             let id = key.clone();
             controls = controls.child(
-                icon_button("rerun", "play", "Run again", BLUE)
+                icon_button("rerun", "play", tr("Run again"), BLUE)
                     .on_click(cx.listener(move |app, _, win, cx| app.start(id.clone(), win, cx))),
             );
         }
@@ -926,9 +960,9 @@ impl Launcher {
                     "maximize"
                 },
                 if self.panels.maximized {
-                    "Restore panels"
+                    tr("Restore Panels")
                 } else {
-                    "Maximize terminal"
+                    tr("Maximize terminal")
                 },
                 MUTED,
             )
@@ -969,7 +1003,7 @@ impl Launcher {
                     )
                     .child(muted(command))
                     .child(
-                        button("run", "play", "Run script", 0x0b1b31)
+                        button("run", "play", tr("Run Script"), 0x0b1b31)
                             .bg(rgb(BLUE))
                             .px_4()
                             .h(px(34.))
@@ -999,7 +1033,7 @@ impl Launcher {
             let branch = format!(
                 "{} · {} · {} behind, {} ahead{}",
                 s.branch,
-                s.upstream.as_deref().unwrap_or("No upstream"),
+                s.upstream.as_deref().unwrap_or(tr("No upstream")),
                 s.behind,
                 s.ahead,
                 if diverged {
@@ -1014,7 +1048,7 @@ impl Launcher {
                     .gap_1()
                     .min_w_0()
                     .flex_1()
-                    .when(!compact, |el| el.child(muted("Branch")))
+                    .when(!compact, |el| el.child(muted(tr("Branch"))))
                     .child(
                         text(s.branch.clone())
                             .text_color(rgb(BLUE))
@@ -1048,7 +1082,7 @@ impl Launcher {
                         .id("files")
                         .gap_1()
                         .px_1()
-                        .child(muted("Files"))
+                        .child(muted(tr("Files")))
                         .child(muted(format!("+{}", s.added)).text_color(rgb(RUN)))
                         .child(muted(format!("~{}", s.modified)).text_color(rgb(DIRTY)))
                         .child(muted(format!("−{}", s.deleted)).text_color(rgb(RED)))
@@ -1061,7 +1095,7 @@ impl Launcher {
                         .id("lines")
                         .gap_1()
                         .px_1()
-                        .child(muted(if s.partial { "Lines*" } else { "Lines" }))
+                        .child(muted(if s.partial { tr("Lines*") } else { tr("Lines") }))
                         .child(muted(format!("+{}", s.insertions)).text_color(rgb(RUN)))
                         .child(muted(format!("−{}", s.deletions)).text_color(rgb(RED)))
                         .tooltip(project_tip(lines)),
@@ -1074,9 +1108,9 @@ impl Launcher {
                     .flex_1()
                     .min_w_0()
                     .child(muted(if error.is_some() {
-                        "Git unavailable"
+                        tr("Git unavailable")
                     } else {
-                        "Checking Git…"
+                        tr("Checking Git…")
                     }))
                     .tooltip(project_tip(
                         error.unwrap_or_else(|| repo.display().to_string()),
@@ -1084,17 +1118,17 @@ impl Launcher {
             );
         }
         for (action, glyph, hint, highlight) in [
-            (Fetch, "refresh-cw", "Fetch upstream changes", false),
+            (Fetch, "refresh-cw", tr("Fetch upstream changes"), false),
             (
                 Pull,
                 "arrow-down",
-                "Pull · Fast-forward only",
+                tr("Pull · Fast-forward only"),
                 summary.is_some_and(|s| s.behind > 0),
             ),
             (
                 Push,
                 "arrow-up",
-                "Push committed changes to upstream",
+                tr("Push committed changes to upstream"),
                 summary.is_some_and(|s| s.ahead > 0),
             ),
         ] {
@@ -1111,7 +1145,7 @@ impl Launcher {
             };
             let title = if compact { "" } else { action.label() };
             let hint = if missing {
-                "Requires a branch with an upstream"
+                tr("Requires a branch with an upstream")
             } else {
                 hint
             };
@@ -1137,15 +1171,19 @@ impl Launcher {
             MUTED
         };
         toolbar.child(
-            icon_button("git-output", "square-terminal", "Toggle Git console", tint).on_click(
-                cx.listener(|app, _, _, cx| {
-                    if let Some(repo) = app.repo().cloned() {
-                        let state = app.repositories.entry(repo).or_default();
-                        state.show = !state.show;
-                        cx.notify();
-                    }
-                }),
-            ),
+            icon_button(
+                "git-output",
+                "square-terminal",
+                tr("Toggle Git console"),
+                tint,
+            )
+            .on_click(cx.listener(|app, _, _, cx| {
+                if let Some(repo) = app.repo().cloned() {
+                    let state = app.repositories.entry(repo).or_default();
+                    state.show = !state.show;
+                    cx.notify();
+                }
+            })),
         )
     }
 
@@ -1170,7 +1208,7 @@ impl Launcher {
                         el.child(muted(format!("{}…", action.label())).text_color(rgb(RUN)))
                     })
                     .child(
-                        icon_button("close-git", "close", "Close Git console", MUTED).on_click(
+                        icon_button("close-git", "close", tr("Close Git console"), MUTED).on_click(
                             cx.listener(|app, _, _, cx| {
                                 if let Some(repo) = app.repo().cloned() {
                                     app.repositories.entry(repo).or_default().show = false;
@@ -1191,7 +1229,7 @@ impl Launcher {
                     .text_size(px(13.))
                     .font_family(if cfg!(windows) { "Consolas" } else { "Menlo" })
                     .when(state.lines.is_empty(), |el| {
-                        el.child(muted("No Git operations yet."))
+                        el.child(muted(tr("No Git operations yet.")))
                     })
                     .children(state.lines.iter().map(|line| {
                         div()
@@ -1219,20 +1257,20 @@ impl Launcher {
                 .gap_3()
                 .child(icon("folder-open", BLUE).size(px(36.)))
                 .child(text(if self.scanning {
-                    "Finding Git repositories…"
+                    tr("Finding Git repositories…")
                 } else {
-                    "Add a folder to find projects"
+                    tr("Add a folder to find projects")
                 }))
                 .child(
-                    button("empty-add", "plus", "Add folder", BLUE)
+                    button("empty-add", "plus", tr("Add folder"), BLUE)
                         .on_click(cx.listener(|app, _, _, cx| app.add_folder(cx))),
                 );
         };
         let active = self.workspace.active.contains(path);
         let (glyph, action) = if active {
-            ("star-fill", "Remove from Favorites")
+            ("star-fill", tr("Remove from Favorites"))
         } else {
-            ("star", "Add to Favorites")
+            ("star", tr("Add to Favorites"))
         };
         let project = self
             .nav
@@ -1364,7 +1402,9 @@ impl Launcher {
                         .gap_2()
                         .max_h(px(300.))
                         .overflow_y_scroll()
-                        .when(lines.is_empty(), |el| el.child(muted("No activity yet")))
+                        .when(lines.is_empty(), |el| {
+                            el.child(muted(tr("No activity yet")))
+                        })
                         .children(lines.iter().map(|line| {
                             div().flex_shrink_0().text_size(px(14.)).child(line.clone())
                         })),
@@ -1372,10 +1412,33 @@ impl Launcher {
                 .footer(
                     Button::new("done")
                         .primary()
-                        .label("Done")
+                        .label(tr("Done"))
                         .on_click(|_, win, cx| win.close_dialog(cx)),
                 )
         });
+    }
+
+    fn set_language(&mut self, code: &str, win: &mut Window, cx: &mut Context<Self>) {
+        self.workspace.language = code.to_owned();
+        i18n::select(code);
+        self.menus.invalidate();
+        self.search.update(cx, |field, cx| {
+            field.set_placeholder(tr("Find Project"), win, cx)
+        });
+        self.find.update(cx, |field, cx| {
+            field.set_placeholder(tr("Find in Terminal"), win, cx)
+        });
+        for draft in self
+            .repositories
+            .values()
+            .filter_map(|repo| repo.draft.as_ref())
+        {
+            draft.update(cx, |field, cx| {
+                field.set_placeholder(tr("Commit message"), win, cx)
+            });
+        }
+        cx.notify();
+        win.refresh();
     }
 
     pub fn settings(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1390,6 +1453,7 @@ impl Launcher {
                 .default_value(self.workspace.font_size.unwrap_or(14).to_string())
         });
         let all = cx.new(|_| self.workspace.start_all);
+        let language = cx.new(|_| self.workspace.language.clone());
         let autosave = cx.new(|_| !self.workspace.disable_autosave);
         let owner = cx.weak_entity();
         window.open_dialog(cx, move |dialog, _, cx| {
@@ -1397,6 +1461,8 @@ impl Launcher {
             let editor = editor.clone();
             let size = size.clone();
             let startup = all.clone();
+            let selected = language.clone();
+            let pending = language.clone();
             let toggle = all.clone();
             let autosave_value = autosave.clone();
             let autosave_toggle = autosave.clone();
@@ -1412,14 +1478,18 @@ impl Launcher {
                 .bg(rgb(PANEL))
                 .border_color(rgb(EDGE))
                 .text_color(rgb(WHITE))
-                .title("Settings")
-                .child(label("Editor executable or full path"))
+                .title(tr("Settings"))
+                .child(language_picker(language.read(cx), move |code, win, cx| {
+                    pending.update(cx, |value, _| *value = code.to_owned());
+                    win.refresh();
+                }))
+                .child(label(tr("Editor executable or full path")))
                 .child(Input::new(&editor))
-                .child(label("Terminal font size (9–32 px)"))
+                .child(label(tr("Terminal font size (9–32 px)")))
                 .child(Input::new(&size))
                 .child(
                     Checkbox::new("autosave")
-                        .label("Autosave after 1 second of inactivity")
+                        .label(tr("Autosave after 1 second of inactivity"))
                         .checked(*autosave.read(cx))
                         .on_click(move |value, win, cx| {
                             autosave_toggle.update(cx, |v, _| *v = *value);
@@ -1428,7 +1498,7 @@ impl Launcher {
                 )
                 .child(
                     Checkbox::new("all")
-                        .label("Show All projects on startup")
+                        .label(tr("Show All projects on startup"))
                         .checked(*all.read(cx))
                         .on_click(move |value, win, cx| {
                             toggle.update(cx, |v, _| *v = *value);
@@ -1439,10 +1509,10 @@ impl Launcher {
                     row()
                         .child(
                             Button::new("cancel")
-                                .label("Cancel")
+                                .label(tr("Cancel"))
                                 .on_click(|_, win, cx| win.close_dialog(cx)),
                         )
-                        .child(Button::new("save").primary().label("Save").on_click(
+                        .child(Button::new("save").primary().label(tr("Save")).on_click(
                             move |_, win, cx| {
                                 let Some(font) = size
                                     .read(cx)
@@ -1459,6 +1529,7 @@ impl Launcher {
                                     app.workspace.start_all = *startup.read(cx);
                                     app.workspace.disable_autosave = !*autosave_value.read(cx);
                                     app.workspace.font_size = Some(font);
+                                    app.set_language(&selected.read(cx).clone(), win, cx);
                                     set_font(font, cx);
                                     app.save();
                                     cx.notify();
@@ -1468,7 +1539,7 @@ impl Launcher {
                         )),
                 )
                 .when(valid.is_none(), |d| {
-                    d.child(muted("Enter a size from 9 to 32.").text_color(rgb(DIRTY)))
+                    d.child(muted(tr("Enter a size from 9 to 32.")).text_color(rgb(DIRTY)))
                 })
         });
     }
@@ -1598,21 +1669,21 @@ impl Launcher {
                 "0 / 0".into()
             }))
             .child(
-                icon_button("prev", "chevron-up", "Previous match", WHITE)
+                icon_button("prev", "chevron-up", tr("Previous match"), WHITE)
                     .on_click(cx.listener(|app, _, _, cx| app.step_match(true, cx))),
             )
             .child(
-                icon_button("next", "chevron-down", "Next match", WHITE)
+                icon_button("next", "chevron-down", tr("Next match"), WHITE)
                     .on_click(cx.listener(|app, _, _, cx| app.step_match(false, cx))),
             )
             .child(
-                icon_button("close-find", "close", "Close search", MUTED).on_click(cx.listener(
-                    move |app, _, win, cx| {
+                icon_button("close-find", "close", tr("Close search"), MUTED).on_click(
+                    cx.listener(move |app, _, win, cx| {
                         app.clear_find(cx);
                         focus.focus(win, cx);
                         cx.notify();
-                    },
-                )),
+                    }),
+                ),
             )
     }
 }
@@ -1634,11 +1705,7 @@ impl Launcher {
             let shells = launcher.read(cx).terminals.quit_summary();
             let mono = cx.theme().mono_font_family.clone();
             let single = keys.len() == 1;
-            let count = if single {
-                "1 script is still running".to_string()
-            } else {
-                format!("{} scripts are still running", keys.len())
-            };
+            let count = format!("{} ({})", tr("Running Scripts"), keys.len());
             let list = col()
                 .h(px(164.))
                 .flex_shrink_0()
@@ -1672,11 +1739,7 @@ impl Launcher {
                         )
                         .child(muted(path).font_family(mono.clone()))
                 }));
-            let warning = if single {
-                "Quitting will immediately kill this script and its child processes."
-            } else {
-                "Quitting will immediately kill these scripts and their child processes."
-            };
+            let warning = tr("Quitting immediately stops scripts and their child processes.");
             let dismiss = launcher.clone();
             let close = launcher.clone();
             let confirm = launcher.clone();
@@ -1686,7 +1749,7 @@ impl Launcher {
                 .child(
                     Button::new("cancel-quit")
                         .track_focus(&cancel)
-                        .label("Cancel")
+                        .label(tr("Cancel"))
                         .on_click(move |_, window, cx| {
                             dismiss.update(cx, |app, cx| app.dismiss_quit_dialog(window, cx))
                         }),
@@ -1695,15 +1758,15 @@ impl Launcher {
                     Button::new("kill-and-quit")
                         .danger()
                         .label(if !shells.is_empty() {
-                            "Close All & Quit"
+                            tr("Close All & Quit")
                         } else if dirty && keys.is_empty() {
-                            "Discard & Quit"
+                            tr("Discard & Quit")
                         } else if dirty {
-                            "Discard, Kill & Quit"
+                            tr("Discard, Kill & Quit")
                         } else if single {
-                            "Kill Script & Quit"
+                            tr("Kill Script & Quit")
                         } else {
-                            "Kill All & Quit"
+                            tr("Kill All & Quit")
                         })
                         .on_click(move |_, window, cx| {
                             confirm.update(cx, |app, cx| app.kill_and_quit(window, cx))
@@ -1731,7 +1794,7 @@ impl Launcher {
                         .rounded_t_lg()
                         .child(icon("triangle-alert", DIRTY).size(px(19.)))
                         .child(
-                            text("Quit Multi-Launcher?")
+                            text(tr("Quit Multi-Launcher?"))
                                 .text_size(px(17.))
                                 .font_weight(FontWeight::SEMIBOLD),
                         ),
@@ -1743,10 +1806,9 @@ impl Launcher {
                         .gap_3()
                         .flex_shrink_0()
                         .when(dirty, |s| {
-                            s.child(div().text_color(rgb(DIRTY)).child(format!(
-                                "Unsaved edits will be discarded ({} {})",
-                                unsaved.len(),
-                                if unsaved.len() == 1 { "file" } else { "files" }
+                            s.child(div().text_color(rgb(DIRTY)).child(i18n::interpolate(
+                                "Unsaved edits will be discarded. Files affected: {}",
+                                &[&unsaved.len()],
                             )))
                             .child(
                                 col()

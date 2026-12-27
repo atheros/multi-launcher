@@ -39,7 +39,7 @@ impl Launcher {
         if state.draft.is_none() {
             let draft = cx.new(|cx| {
                 TextareaState::new(window, cx)
-                    .placeholder("Commit message")
+                    .placeholder(tr("Commit message"))
                     .auto_grow(2, 5)
             });
             cx.subscribe(&draft, |_, _, event: &InputEvent, cx| {

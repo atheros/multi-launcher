@@ -223,8 +223,9 @@ impl Terminals {
         if n == 0 {
             String::new()
         } else {
-            format!(
-                "Quitting closes {n} terminal(s). tmux clients disconnect. Other commands may be interrupted."
+            i18n::interpolate(
+                "Terminals closing: {}. tmux will disconnect. Other commands may be interrupted.",
+                &[&n],
             )
         }
     }
@@ -285,7 +286,7 @@ impl Launcher {
                 .or_else(|| self.terminals.choices.first())
                 .cloned()
         }) else {
-            self.notice = "No shell available".into();
+            self.notice = tr("No shell available").into();
             cx.notify();
             return;
         };

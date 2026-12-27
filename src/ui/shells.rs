@@ -24,23 +24,26 @@ impl Launcher {
             let owner = owner.clone();
             dialog
                 .centered()
-                .title("Rename terminal")
+                .title(tr("Rename terminal"))
                 .child(Input::new(&input))
-                .footer(Button::new("rename").primary().label("Rename").on_click(
-                    move |_, win, cx| {
-                        let name = input.read(cx).value().trim().to_owned();
-                        if name.is_empty() {
-                            return;
-                        }
-                        let _ = owner.update(cx, |app, cx| {
-                            if let Some(t) = app.terminals.tabs.get_mut(&id) {
-                                t.title = name;
-                                cx.notify();
+                .footer(
+                    Button::new("rename")
+                        .primary()
+                        .label(tr("Rename"))
+                        .on_click(move |_, win, cx| {
+                            let name = input.read(cx).value().trim().to_owned();
+                            if name.is_empty() {
+                                return;
                             }
-                        });
-                        win.close_dialog(cx);
-                    },
-                ))
+                            let _ = owner.update(cx, |app, cx| {
+                                if let Some(t) = app.terminals.tabs.get_mut(&id) {
+                                    t.title = name;
+                                    cx.notify();
+                                }
+                            });
+                            win.close_dialog(cx);
+                        }),
+                )
         });
     }
 
@@ -50,13 +53,17 @@ impl Launcher {
         let owner = cx.weak_entity();
         let header = bar()
             .gap_1()
-            .child(text("Terminals").flex_1().font_weight(FontWeight::SEMIBOLD))
+            .child(
+                text(tr("Terminals"))
+                    .flex_1()
+                    .font_weight(FontWeight::SEMIBOLD),
+            )
             .child(
                 Button::new("new-terminal")
                     .ghost()
                     .small()
                     .icon(IconName::Plus)
-                    .tooltip("New terminal")
+                    .tooltip(tr("New Terminal"))
                     .on_click(cx.listener(|app, _, win, cx| app.new_shell(None, win, cx))),
             )
             .child(
@@ -64,7 +71,7 @@ impl Launcher {
                     .ghost()
                     .small()
                     .icon(IconName::ChevronDown)
-                    .tooltip("Choose shell")
+                    .tooltip(tr("Choose shell"))
                     .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, win, cx| {
                         for choice in &choices {
                             let choice = choice.clone();
@@ -79,9 +86,9 @@ impl Launcher {
                         }
                         menu = menu.separator();
                         for (title, kind) in [
-                            ("SSH connection…", "ssh"),
-                            ("Docker shell…", "docker"),
-                            ("Custom program…", "custom"),
+                            (tr("SSH connection…"), "ssh"),
+                            (tr("Docker shell…"), "docker"),
+                            (tr("Custom program…"), "custom"),
                         ] {
                             let owner = owner.clone();
                             menu =
@@ -94,8 +101,11 @@ impl Launcher {
                         let choices = choices.clone();
                         let owner = owner.clone();
                         let default = default.clone();
-                        menu.separator()
-                            .submenu("Default shell", win, cx, move |mut menu, _, _| {
+                        menu.separator().submenu(
+                            tr("Default shell"),
+                            win,
+                            cx,
+                            move |mut menu, _, _| {
                                 for (i, c) in choices.iter().enumerate() {
                                     let name = c.name.clone();
                                     let owner = owner.clone();
@@ -114,7 +124,8 @@ impl Launcher {
                                     );
                                 }
                                 menu
-                            })
+                            },
+                        )
                     }),
             );
         let mut list = col()
@@ -137,7 +148,8 @@ impl Launcher {
                 .filter(|(_, p)| p.supported() && (p.kind == "ssh") == remote)
             {
                 if first {
-                    list = list.child(label(if remote { "REMOTE" } else { "LOCAL" }).pt_2());
+                    list =
+                        list.child(label(if remote { tr("REMOTE") } else { tr("LOCAL") }).pt_2());
                     first = false;
                 }
                 let profile = p.clone();
@@ -171,9 +183,9 @@ impl Launcher {
                         }))
                         .context_menu(move |mut menu, _, _| {
                             for (title, action) in [
-                                ("Open another terminal", Action::Open),
-                                ("Open without tmux", Action::Plain),
-                                ("Kill tmux session…", Action::Kill),
+                                (tr("Open another terminal"), Action::Open),
+                                (tr("Open without tmux"), Action::Plain),
+                                (tr("Kill tmux session…"), Action::Kill),
                             ] {
                                 if action != Action::Open && !target.persistent() {
                                     continue;
@@ -193,11 +205,11 @@ impl Launcher {
                             }
                             menu = menu.separator();
                             for (title, action, local) in [
-                                ("Edit shared profile…", "Edit", false),
-                                ("Edit personal profile…", "Edit", true),
-                                ("Duplicate to personal…", "Duplicate", true),
-                                ("Remove personal entry…", "Remove", true),
-                                ("Remove shared entry…", "Remove", false),
+                                (tr("Edit shared profile…"), "Edit", false),
+                                (tr("Edit personal profile…"), "Edit", true),
+                                (tr("Duplicate to personal…"), "Duplicate", true),
+                                (tr("Remove personal entry…"), "Remove", true),
+                                (tr("Remove shared entry…"), "Remove", false),
                             ] {
                                 let p = target.clone();
                                 let owner = owner.clone();
@@ -222,15 +234,15 @@ impl Launcher {
             }
         }
         if self.terminals.tabs.values().any(|t| &t.path == path) {
-            list = list.child(label("SESSIONS").pt_2());
+            list = list.child(label(tr("SESSIONS")).pt_2());
         }
         for (&id, tab) in self.terminals.tabs.iter().filter(|(_, t)| &t.path == path) {
             let owner = cx.weak_entity();
             let active = self.active_tab() == Some(id);
             let close = if tab.spec.session.is_some() && !tab.spec.kill {
-                "Detach"
+                tr("Detach")
             } else {
-                "Close"
+                tr("Close")
             };
             let kill = tab.spec.kill;
             list = list.child(
@@ -253,7 +265,7 @@ impl Launcher {
                             }),
                         ),
                     )
-                    .tooltip(project_tip(tab.status.clone()))
+                    .tooltip(project_tip(tr(&tab.status).to_owned()))
                     .on_click(cx.listener(move |app, event: &ClickEvent, win, cx| {
                         app.choose_tab(id, win, cx);
                         if event.click_count() == 2 {
@@ -266,7 +278,7 @@ impl Launcher {
                                 continue;
                             }
                             let owner = owner.clone();
-                            menu = menu.item(PopupMenuItem::new(action).on_click(
+                            menu = menu.item(PopupMenuItem::new(tr(action)).on_click(
                                 move |_, win, cx| {
                                     let _ = owner.update(cx, |app, cx| match action {
                                         "Rename…" => app.rename_tab(id, win, cx),
@@ -295,13 +307,17 @@ impl Launcher {
             .child(list)
             .child(self.profile_tools(cx))
             .child(
-                button("reload-profiles", "refresh-cw", "Reload profiles", MUTED).on_click(
-                    cx.listener(|app, _, _, cx| {
-                        if let Some(path) = app.selected.clone() {
-                            app.select(path, cx);
-                        }
-                    }),
-                ),
+                button(
+                    "reload-profiles",
+                    "refresh-cw",
+                    tr("Reload profiles"),
+                    MUTED,
+                )
+                .on_click(cx.listener(|app, _, _, cx| {
+                    if let Some(path) = app.selected.clone() {
+                        app.select(path, cx);
+                    }
+                })),
             )
     }
 
@@ -313,9 +329,9 @@ impl Launcher {
                 .justify_center()
                 .gap_3()
                 .child(icon("square-terminal", BLUE).size(px(32.)))
-                .child(text("Open a shell in this project"))
+                .child(text(tr("Open a shell in this project")))
                 .child(
-                    button("launch-shell", "plus", "New terminal", 0x0b1b31)
+                    button("launch-shell", "plus", tr("New Terminal"), 0x0b1b31)
                         .bg(rgb(BLUE))
                         .on_click(cx.listener(|app, _, win, cx| app.new_shell(None, win, cx))),
                 );
@@ -324,15 +340,15 @@ impl Launcher {
         let split = self.terminals.splits.get(path).copied();
         let mut controls = bar().h(px(36.)).bg(rgb(HEADER)).gap_1().child(
             muted(if split.is_some() {
-                "Split terminals"
+                tr("Split terminals")
             } else {
-                "Terminal"
+                tr("Terminal")
             })
             .flex_1(),
         );
         for (stacked, icon, hint) in [
-            (false, "columns-2", "Side by side"),
-            (true, "rows-2", "Stack vertically"),
+            (false, "columns-2", tr("Side by side")),
+            (true, "rows-2", tr("Stack vertically")),
         ] {
             controls = controls.child(
                 icon_button(
@@ -352,7 +368,7 @@ impl Launcher {
         }
         if split.is_some() {
             controls = controls.child(
-                icon_button("unsplit", "close", "Show only selected terminal", MUTED).on_click(
+                icon_button("unsplit", "close", tr("Show only selected terminal"), MUTED).on_click(
                     cx.listener(|app, _, _, cx| {
                         if let Some(path) = &app.selected {
                             app.terminals.splits.remove(path);
@@ -370,7 +386,7 @@ impl Launcher {
                 } else {
                     "maximize"
                 },
-                "Maximize or restore",
+                tr("Maximize or restore"),
                 MUTED,
             )
             .on_click(cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx))),
@@ -447,20 +463,22 @@ impl Launcher {
                 .when_some(tab.spec.session.as_ref(), |s, name| {
                     s.child(muted(format!("tmux · {name}")).max_w(px(112.)))
                 })
-                .child(muted(tab.status.clone()).text_color(rgb(if tab.live {
-                    RUN
-                } else {
-                    MUTED
-                })))
+                .child(
+                    muted(tr(&tab.status).to_owned()).text_color(rgb(if tab.live {
+                        RUN
+                    } else {
+                        MUTED
+                    })),
+                )
                 .when(!tab.spec.kill, |s| {
                     s.child(
                         icon_button(
                             "restart-terminal",
                             "rotate-cw",
                             if tab.spec.profile.as_ref().is_some_and(|p| p.kind == "ssh") {
-                                "Reconnect"
+                                tr("Reconnect")
                             } else {
-                                "Restart shell"
+                                tr("Restart shell")
                             },
                             BLUE,
                         )
@@ -474,9 +492,9 @@ impl Launcher {
                         "close-pane",
                         "close",
                         if tab.spec.session.is_some() {
-                            "Detach"
+                            tr("Detach")
                         } else {
-                            "Close"
+                            tr("Close")
                         },
                         MUTED,
                     )
@@ -507,7 +525,12 @@ impl Launcher {
             }
             panel = panel.child(Self::terminal_surface(console, None, cx));
         } else if !tab.live {
-            panel = panel.child(div().p_3().text_color(rgb(RED)).child(tab.status.clone()));
+            panel = panel.child(
+                div()
+                    .p_3()
+                    .text_color(rgb(RED))
+                    .child(tr(&tab.status).to_owned()),
+            );
         }
         div()
             .id(("terminal-pane", id))
@@ -586,15 +609,19 @@ impl Launcher {
         }
         let title = if spec.kill {
             spec.name = format!("End {}", spec.name);
-            "Kill tmux session for all clients?"
+            tr("Kill tmux session for all clients?")
         } else {
-            "Trust and launch this profile?"
+            tr("Trust and launch this profile?")
         };
         let summary = format!(
-            "Project  {}\nDirectory  {}\nExecutable  {:?}\nArguments  {:?}",
+            "{}  {}\n{}  {}\n{}  {:?}\n{}  {:?}",
+            tr("Project"),
             path.display(),
+            tr("Working directory"),
             path.join(&spec.cwd).display(),
+            tr("Executable"),
             spec.program,
+            tr("Arguments"),
             spec.args
         );
         let owner = cx.weak_entity();
@@ -604,9 +631,9 @@ impl Launcher {
             let key = key.clone();
             let path = path.clone();
             let confirm = Button::new("trust-terminal").label(if spec.kill {
-                "Kill session"
+                tr("Kill session")
             } else {
-                "Trust & open"
+                tr("Trust & open")
             });
             let confirm = if spec.kill {
                 confirm.danger()
@@ -628,7 +655,7 @@ impl Launcher {
                     row()
                         .child(
                             Button::new("cancel-launch")
-                                .label("Cancel")
+                                .label(tr("Cancel"))
                                 .on_click(|_, win, cx| win.close_dialog(cx)),
                         )
                         .child(confirm.on_click(move |_, win, cx| {

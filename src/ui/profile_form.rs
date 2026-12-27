@@ -11,18 +11,21 @@ impl Launcher {
         Button::new("profiles")
             .ghost()
             .small()
-            .label("Add profile…")
+            .label(tr("Add profile…"))
             .icon(IconName::Plus)
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |mut menu, win, cx| {
-                for (local, title) in [(false, "Shared profile"), (true, "Personal profile")] {
+                for (local, title) in [
+                    (false, tr("Shared profile")),
+                    (true, tr("Personal profile")),
+                ] {
                     let owner = owner.clone();
                     menu = menu.submenu(title, win, cx, move |mut menu, _, _| {
                         for (title, kind) in [
-                            ("Local shell", "local"),
+                            (tr("Local shell"), "local"),
                             ("WSL", "wsl"),
-                            ("SSH connection", "ssh"),
-                            ("Docker shell", "docker"),
-                            ("Custom program", "custom"),
+                            (tr("SSH connection"), "ssh"),
+                            (tr("Docker shell"), "docker"),
+                            (tr("Custom program"), "custom"),
                         ] {
                             let owner = owner.clone();
                             menu =
@@ -38,29 +41,35 @@ impl Launcher {
                 menu = menu.separator();
                 for file in [SHARED, LOCAL] {
                     let owner = owner.clone();
-                    menu = menu.item(PopupMenuItem::new(format!("View {file}")).on_click(
-                        move |_, _, cx| {
-                            let _ = owner.update(cx, |app, cx| {
-                                let Some(path) = app.selected.as_ref().map(|p| p.join(file)) else {
-                                    return;
-                                };
-                                if !path.is_file() {
-                                    app.notice = format!("Add a profile to create {file}");
-                                    cx.notify();
-                                    return;
-                                }
-                                if let Some(name) = app
-                                    .repo()
-                                    .and_then(|r| path.strip_prefix(r).ok())
-                                    .and_then(|p| p.to_str())
-                                    .map(|s| s.replace('\\', "/"))
-                                {
-                                    app.switch_mode(Mode::Files, cx);
-                                    app.load_file(name, cx);
-                                }
-                            });
-                        },
-                    ));
+                    menu = menu.item(
+                        PopupMenuItem::new(format!("{} · {file}", tr("View"))).on_click(
+                            move |_, _, cx| {
+                                let _ = owner.update(cx, |app, cx| {
+                                    let Some(path) = app.selected.as_ref().map(|p| p.join(file))
+                                    else {
+                                        return;
+                                    };
+                                    if !path.is_file() {
+                                        app.notice = i18n::interpolate(
+                                            "Add a profile to create {}",
+                                            &[&file],
+                                        );
+                                        cx.notify();
+                                        return;
+                                    }
+                                    if let Some(name) = app
+                                        .repo()
+                                        .and_then(|r| path.strip_prefix(r).ok())
+                                        .and_then(|p| p.to_str())
+                                        .map(|s| s.replace('\\', "/"))
+                                    {
+                                        app.switch_mode(Mode::Files, cx);
+                                        app.load_file(name, cx);
+                                    }
+                                });
+                            },
+                        ),
+                    );
                 }
                 menu
             })
@@ -107,7 +116,7 @@ impl Launcher {
             } else if action == "Edit" && local {
                 row = json!({"id":profile.id});
             } else {
-                self.notice = "No matching entry in this file".into();
+                self.notice = tr("No matching entry in this file").into();
                 cx.notify();
                 return;
             }
@@ -115,9 +124,14 @@ impl Launcher {
         let file = if local { LOCAL } else { SHARED };
         let path = dir.join(file);
         let title = if once {
-            format!("Open {kind} terminal")
+            format!("{} · {kind}", tr("New Terminal"))
         } else {
-            format!("{action} {} profile", row["type"].as_str().unwrap_or(kind))
+            format!(
+                "{} · {} ({})",
+                tr("Profile"),
+                tr(action),
+                row["type"].as_str().unwrap_or(kind)
+            )
         };
         let remove = action == "Remove";
         let mut fields = vec![];
@@ -162,11 +176,11 @@ impl Launcher {
             let msg = error.read(cx).clone();
             let error = error.clone();
             let save = Button::new("save-profile").label(if remove {
-                "Remove"
+                tr("Remove")
             } else if once {
-                "Review & open"
+                tr("Review & open")
             } else {
-                "Save profile"
+                tr("Save profile")
             });
             let save = if remove {
                 save.danger()
@@ -190,7 +204,7 @@ impl Launcher {
                             .documents
                             .get(&path)
                             .is_some_and(|doc| doc.dirty);
-                        anyhow::ensure!(!dirty, "Save the open draft before editing profiles");
+                        anyhow::ensure!(!dirty, tr("Save the open draft before editing profiles"));
                         files.save(local, old.as_deref(), updated)?;
                         if app.selected.as_ref() == Some(&files.dir) {
                             app.select(files.dir.clone(), cx);
@@ -213,23 +227,27 @@ impl Launcher {
                 }
             });
             let cancel = Button::new("cancel")
-                .label("Cancel")
+                .label(tr("Cancel"))
                 .on_click(|_, win, cx| win.close_dialog(cx));
             dialog
                 .centered()
                 .w(px(560.))
                 .title(title.clone())
-                .child(muted(if once { "Temporary session" } else { file }))
+                .child(muted(if once { tr("Temporary session") } else { file }))
                 .when(local, |d| {
                     d.child(
-                        muted("Keep this file out of Git. Blank overrides inherit shared values.")
+                        div()
+                            .text_size(px(12.))
+                            .child(tr(
+                                "Keep this file out of Git. Blank overrides inherit shared values.",
+                            ))
                             .text_color(rgb(DIRTY)),
                     )
                 })
                 .when(remove, |d| {
-                    d.child(text(format!(
+                    d.child(div().child(i18n::interpolate(
                         "Remove {}? Open sessions stay connected.",
-                        row["id"]
+                        &[&row["id"]],
                     )))
                 })
                 .when(!remove, |d| d.child(form))

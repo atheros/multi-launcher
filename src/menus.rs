@@ -60,42 +60,42 @@ struct Unavailable;
 
 const SHORTCUTS: &[(&str, Command, &str)] = &[
     (",", Settings, "Settings"),
-    ("o", Add, "Add project folder"),
-    ("shift-o", Folders, "Manage project folders"),
-    ("shift-r", Scan, "Rescan projects"),
-    ("w", Close, "Close window"),
-    ("p", FindProject, "Find project"),
-    ("`", ShowShells, "Show terminals"),
-    ("shift-`", NewShell, "New terminal"),
-    ("f", FindTerminal, "Find in terminal"),
+    ("o", Add, "Add Project Folder"),
+    ("shift-o", Folders, "Manage Project Folders"),
+    ("shift-r", Scan, "Rescan Projects"),
+    ("w", Close, "Close Window"),
+    ("p", FindProject, "Find Project"),
+    ("`", ShowShells, "Terminals"),
+    ("shift-`", NewShell, "New Terminal"),
+    ("f", FindTerminal, "Find in Terminal"),
     ("1", Tab(Filter::Active), "Favorites"),
     ("2", Tab(Filter::Running), "Running"),
-    ("3", Tab(Filter::All), "All projects"),
-    ("b", Projects, "Projects sidebar"),
-    ("shift-b", Tools, "Toggle tools sidebar"),
-    ("s", SaveFile, "Save file"),
-    ("j", Maximize, "Maximize / restore content"),
-    ("=", Zoom(1), "Larger terminal text"),
-    ("-", Zoom(-1), "Smaller terminal text"),
-    ("0", Zoom(0), "Reset terminal text"),
-    ("d", Favorite, "Toggle favorite"),
-    ("shift-f", Folder, "Open project folder"),
-    ("r", Refresh, "Refresh scripts"),
-    ("enter", Run, "Run script"),
-    ("shift-enter", Restart, "Restart script"),
-    (".", Stop, "Stop script"),
-    ("shift-.", StopAll, "Stop all scripts"),
-    ("alt-.", Kill, "Force kill script"),
+    ("3", Tab(Filter::All), "All Projects"),
+    ("b", Projects, "Show Projects Sidebar"),
+    ("shift-b", Tools, "Show Tools Sidebar"),
+    ("s", SaveFile, "Save File"),
+    ("j", Maximize, "Maximize Content"),
+    ("=", Zoom(1), "Zoom In"),
+    ("-", Zoom(-1), "Zoom Out"),
+    ("0", Zoom(0), "Actual Size"),
+    ("d", Favorite, "Add to Favorites"),
+    ("shift-f", Folder, "Open Folder"),
+    ("r", Refresh, "Refresh Scripts"),
+    ("enter", Run, "Run Script"),
+    ("shift-enter", Restart, "Restart Script"),
+    (".", Stop, "Stop Script"),
+    ("shift-.", StopAll, "Stop All Scripts"),
+    ("alt-.", Kill, "Force Kill Script"),
     #[cfg(target_os = "macos")]
-    ("q", Quit, "Quit"),
+    ("q", Quit, "Exit"),
     #[cfg(target_os = "macos")]
-    ("h", Hide, "Hide"),
+    ("h", Hide, "Hide Multi-Launcher"),
     #[cfg(target_os = "macos")]
-    ("alt-h", HideOthers, "Hide others"),
+    ("alt-h", HideOthers, "Hide Others"),
     #[cfg(target_os = "macos")]
     ("m", Minimize, "Minimize"),
     #[cfg(target_os = "macos")]
-    ("ctrl-f", FullScreen, "Full screen"),
+    ("ctrl-f", FullScreen, "Toggle Full Screen"),
 ];
 
 fn shortcut(key: &str) -> String {
@@ -209,6 +209,10 @@ pub struct MenuState {
 }
 
 impl MenuState {
+    pub fn invalidate(&mut self) {
+        self.last = None;
+    }
+
     pub fn new(cx: &mut App) -> Self {
         Self {
             last: None,
@@ -241,105 +245,105 @@ impl Snapshot {
         let mut menus = Vec::new();
         if mac {
             menus.push(Menu::new("Multi-Launcher").items([
-                MenuItem::action("About Multi-Launcher", About),
+                MenuItem::action(tr("About Multi-Launcher"), About),
                 sep(),
-                MenuItem::action("Settings…", Settings),
+                MenuItem::action(tr("Settings…"), Settings),
                 sep(),
-                MenuItem::action("Hide Multi-Launcher", Hide),
-                MenuItem::action("Hide Others", HideOthers),
-                MenuItem::action("Show All", ShowAll),
+                MenuItem::action(tr("Hide Multi-Launcher"), Hide),
+                MenuItem::action(tr("Hide Others"), HideOthers),
+                MenuItem::action(tr("Show All"), ShowAll),
                 sep(),
-                MenuItem::action("Quit Multi-Launcher", Quit),
+                MenuItem::action(tr("Quit Multi-Launcher"), Quit),
             ]));
         }
         let mut file = vec![
-            MenuItem::action("Add Project Folder…", Add),
-            MenuItem::action("Manage Project Folders…", Folders),
+            MenuItem::action(tr("Add Project Folder…"), Add),
+            MenuItem::action(tr("Manage Project Folders…"), Folders),
             sep(),
-            item("Rescan Projects", Scan, !self.scanning),
-            item("Save File", SaveFile, self.editing),
+            item(tr("Rescan Projects"), Scan, !self.scanning),
+            item(tr("Save File"), SaveFile, self.editing),
             sep(),
         ];
         if mac {
-            file.push(MenuItem::action("Close Window", Close));
+            file.push(MenuItem::action(tr("Close Window"), Close));
         } else {
             file.extend([
-                MenuItem::action("Settings…", Settings),
+                MenuItem::action(tr("Settings…"), Settings),
                 sep(),
-                MenuItem::action("Exit", Quit),
+                MenuItem::action(tr("Exit"), Quit),
             ]);
         }
-        menus.push(Menu::new("File").items(file));
-        menus.push(Menu::new("Edit").items([
-            MenuItem::action("Undo", input::Undo),
-            MenuItem::action("Redo", input::Redo),
+        menus.push(Menu::new(tr("File")).items(file));
+        menus.push(Menu::new(tr("Edit")).items([
+            MenuItem::action(tr("Undo"), input::Undo),
+            MenuItem::action(tr("Redo"), input::Redo),
             sep(),
-            MenuItem::action("Cut", input::Cut),
-            MenuItem::action("Copy", input::Copy),
-            MenuItem::action("Paste", input::Paste),
-            MenuItem::action("Select All", input::SelectAll),
+            MenuItem::action(tr("Cut"), input::Cut),
+            MenuItem::action(tr("Copy"), input::Copy),
+            MenuItem::action(tr("Paste"), input::Paste),
+            MenuItem::action(tr("Select All"), input::SelectAll),
             sep(),
-            MenuItem::action("Find Project…", FindProject),
-            item("Find in Terminal…", FindTerminal, self.console),
+            MenuItem::action(tr("Find Project…"), FindProject),
+            item(tr("Find in Terminal…"), FindTerminal, self.console),
         ]));
         let p = self.panels;
         menus.push(
-            Menu::new("View").items([
-                item("Terminals", ShowShells, self.project),
-                item("New Terminal", NewShell, self.project),
+            Menu::new(tr("View")).items([
+                item(tr("Terminals"), ShowShells, self.project),
+                item(tr("New Terminal"), NewShell, self.project),
                 sep(),
-                MenuItem::action("Favorites", Tab(Filter::Active))
+                MenuItem::action(tr("Favorites"), Tab(Filter::Active))
                     .checked(self.filter == Filter::Active),
-                MenuItem::action("Running Projects", Tab(Filter::Running))
+                MenuItem::action(tr("Running Projects"), Tab(Filter::Running))
                     .checked(self.filter == Filter::Running),
-                MenuItem::action("All Projects", Tab(Filter::All))
+                MenuItem::action(tr("All Projects"), Tab(Filter::All))
                     .checked(self.filter == Filter::All),
                 sep(),
-                MenuItem::action("Flat List", Tree(false)).checked(!self.tree),
-                MenuItem::action("Tree", Tree(true)).checked(self.tree),
+                MenuItem::action(tr("Flat List"), Tree(false)).checked(!self.tree),
+                MenuItem::action(tr("Tree"), Tree(true)).checked(self.tree),
                 sep(),
-                MenuItem::action("Show Projects Sidebar", Projects)
+                MenuItem::action(tr("Show Projects Sidebar"), Projects)
                     .checked(!p.hide_projects && !p.maximized),
-                MenuItem::action("Show Tools Sidebar", Tools)
+                MenuItem::action(tr("Show Tools Sidebar"), Tools)
                     .checked(!p.hide_tools && !p.maximized),
                 MenuItem::action(
                     if p.maximized {
-                        "Restore Panels"
+                        tr("Restore Panels")
                     } else {
-                        "Maximize Content"
+                        tr("Maximize Content")
                     },
                     Maximize,
                 ),
                 sep(),
-                MenuItem::action("Zoom In", Zoom(1)),
-                MenuItem::action("Zoom Out", Zoom(-1)),
-                MenuItem::action("Actual Size", Zoom(0)),
+                MenuItem::action(tr("Zoom In"), Zoom(1)),
+                MenuItem::action(tr("Zoom Out"), Zoom(-1)),
+                MenuItem::action(tr("Actual Size"), Zoom(0)),
                 sep(),
-                MenuItem::action("Toggle Full Screen", FullScreen),
+                MenuItem::action(tr("Toggle Full Screen"), FullScreen),
             ]),
         );
-        menus.push(Menu::new("Project").items([
+        menus.push(Menu::new(tr("Project")).items([
             item(
                 if self.favorite {
-                    "Remove from Favorites"
+                    tr("Remove from Favorites")
                 } else {
-                    "Add to Favorites"
+                    tr("Add to Favorites")
                 },
                 Favorite,
                 self.project,
             ),
             sep(),
-            item(OPEN_FOLDER, Folder, self.project),
-            item("Open in Terminal", Terminal, self.project),
-            item("Open in Editor", Editor, self.project),
+            item(tr(OPEN_FOLDER), Folder, self.project),
+            item(tr("Open in Terminal"), Terminal, self.project),
+            item(tr("Open in Editor"), Editor, self.project),
             sep(),
-            item("Copy Project Path", CopyPath, self.project),
-            item("Copy Repository Path", CopyRepo, self.project),
+            item(tr("Copy Project Path"), CopyPath, self.project),
+            item(tr("Copy Repository Path"), CopyRepo, self.project),
             sep(),
-            item("Open on GitHub", Github, self.github),
-            item("Copy GitHub URL", CopyUrl, self.github),
+            item(tr("Open on GitHub"), Github, self.github),
+            item(tr("Copy GitHub URL"), CopyUrl, self.github),
             sep(),
-            item("Refresh Scripts", Refresh, self.project),
+            item(tr("Refresh Scripts"), Refresh, self.project),
         ]));
         let mut running = Vec::new();
         for key in &self.running {
@@ -361,40 +365,50 @@ impl Snapshot {
         if !running.is_empty() {
             running.push(sep());
         }
-        running.push(MenuItem::action("Show All Running", Tab(Filter::Running)));
-        menus.push(Menu::new("Run").items([
-            item("Run Script", Run, self.script && !self.live),
-            item("Restart Script", Restart, self.live && self.console),
-            item("Stop Script", Stop, self.live),
-            sep(),
-            MenuItem::submenu(
-                Menu::new(format!("Running Scripts ({})", self.running.len())).items(running),
-            ),
-            item("Stop All Scripts…", StopAll, !self.running.is_empty()),
-            sep(),
-            item("Force Kill Script…", Kill, self.live && self.console),
-        ]));
-        if mac {
-            menus.push(Menu::new("Window").items([
-                MenuItem::action("Minimize", Minimize),
-                MenuItem::action("Zoom", ZoomWindow),
+        running.push(MenuItem::action(
+            tr("Show All Running"),
+            Tab(Filter::Running),
+        ));
+        menus.push(
+            Menu::new(tr("Run")).items([
+                item(tr("Run Script"), Run, self.script && !self.live),
+                item(tr("Restart Script"), Restart, self.live && self.console),
+                item(tr("Stop Script"), Stop, self.live),
                 sep(),
-                MenuItem::action("Bring All to Front", Front),
+                MenuItem::submenu(
+                    Menu::new(format!(
+                        "{} ({})",
+                        tr("Running Scripts"),
+                        self.running.len()
+                    ))
+                    .items(running),
+                ),
+                item(tr("Stop All Scripts…"), StopAll, !self.running.is_empty()),
+                sep(),
+                item(tr("Force Kill Script…"), Kill, self.live && self.console),
+            ]),
+        );
+        if mac {
+            menus.push(Menu::new(tr("Window")).items([
+                MenuItem::action(tr("Minimize"), Minimize),
+                MenuItem::action(tr("Zoom"), ZoomWindow),
+                sep(),
+                MenuItem::action(tr("Bring All to Front"), Front),
             ]));
         }
         let mut help = vec![
-            MenuItem::action("Multi-Launcher Help", Help),
-            MenuItem::action("Keyboard Shortcuts", Shortcuts),
+            MenuItem::action(tr("Multi-Launcher Help"), Help),
+            MenuItem::action(tr("Keyboard Shortcuts"), Shortcuts),
             sep(),
-            MenuItem::action("Open GitHub Repository", Repository),
-            MenuItem::action("Report an Issue…", Issue),
+            MenuItem::action(tr("Open GitHub Repository"), Repository),
+            MenuItem::action(tr("Report an Issue…"), Issue),
             sep(),
-            MenuItem::action("Show Logs", Logs),
+            MenuItem::action(tr("Show Logs"), Logs),
         ];
         if !mac {
-            help.extend([sep(), MenuItem::action("About Multi-Launcher", About)]);
+            help.extend([sep(), MenuItem::action(tr("About Multi-Launcher"), About)]);
         }
-        menus.push(Menu::new("Help").items(help));
+        menus.push(Menu::new(tr("Help")).items(help));
         menus
     }
 }
@@ -607,29 +621,30 @@ impl Launcher {
             }
             Settings => self.settings(window, cx),
             About => Self::info(
-                "About Multi-Launcher",
+                tr("About Multi-Launcher"),
                 vec![
                     format!("Multi-Launcher {}", env!("CARGO_PKG_VERSION")),
-                    "Run npm scripts across Git repositories.".into(),
+                    tr("Run npm scripts across Git repositories.").into(),
                 ],
                 window,
                 cx,
             ),
             Help => Self::info(
-                "Multi-Launcher Help",
+                tr("Multi-Launcher Help"),
                 vec![
-                    "Add a project folder from File to scan for Git repositories.".into(),
-                    "Choose All and star a project to keep it in Favorites.".into(),
-                    "Select a script to inspect it. Run only scripts you trust.".into(),
-                    "Use Run → Running Scripts to switch between terminals.".into(),
-                    "Stop sends Ctrl+C. Restart and Force Kill terminate the process tree.".into(),
-                    "Closing the window ends managed scripts.".into(),
+                    tr("Add a project folder from File to scan for Git repositories.").into(),
+                    tr("Choose All and star a project to keep it in Favorites.").into(),
+                    tr("Select a script to inspect it. Run only scripts you trust.").into(),
+                    tr("Use Run → Running Scripts to switch between terminals.").into(),
+                    tr("Stop sends Ctrl+C. Restart and Force Kill terminate the process tree.")
+                        .into(),
+                    tr("Closing the window ends managed scripts.").into(),
                 ],
                 window,
                 cx,
             ),
             Shortcuts => Self::info(
-                "Keyboard Shortcuts",
+                tr("Keyboard Shortcuts"),
                 SHORTCUTS
                     .iter()
                     .map(|(key, _, title)| {
@@ -639,7 +654,7 @@ impl Launcher {
                         } else {
                             binding.replace('-', " + ")
                         };
-                        format!("{keys}     {title}")
+                        format!("{keys}     {}", tr(title))
                     })
                     .collect(),
                 window,
@@ -648,7 +663,7 @@ impl Launcher {
             Repository => cx.open_url(REPO),
             Issue => cx.open_url(&format!("{REPO}/issues/new")),
             Logs => Self::info(
-                "Session Logs",
+                tr("Session Logs"),
                 self.log.iter().rev().cloned().collect(),
                 window,
                 cx,
@@ -744,9 +759,14 @@ impl Launcher {
         }
         let owner = cx.weak_entity();
         let title = if force {
-            format!("Force kill {} / {}?", projects::name(&keys[0].0), keys[0].1)
+            format!(
+                "{} · {} / {}?",
+                tr("Force Kill"),
+                projects::name(&keys[0].0),
+                keys[0].1
+            )
         } else {
-            format!("Stop all running scripts ({})?", keys.len())
+            format!("{} ({})?", tr("Stop All Scripts"), keys.len())
         };
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let owner = owner.clone();
@@ -755,11 +775,15 @@ impl Launcher {
                 .confirm()
                 .title(title.clone())
                 .description(if force {
-                    "The process tree will be terminated immediately."
+                    tr("The process tree will be terminated immediately.")
                 } else {
-                    "Send Ctrl+C to each running script."
+                    tr("Send Ctrl+C to each running script.")
                 })
-                .ok_text(if force { "Force Kill" } else { "Stop All" })
+                .ok_text(if force {
+                    tr("Force Kill")
+                } else {
+                    tr("Stop All")
+                })
                 .on_ok(move |_, _, cx| {
                     let _ = owner.update(cx, |app, cx| {
                         for key in &keys {

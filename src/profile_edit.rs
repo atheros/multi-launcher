@@ -1,5 +1,6 @@
 //! Preserve fields outside the form, including partial local overrides.
 use crate::profiles::{self, LOCAL, Profile, SHARED};
+use crate::tr;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
@@ -66,7 +67,7 @@ impl Files {
         );
         if self.raw[ix].is_some() {
             let perms = path.symlink_metadata()?.permissions();
-            ensure!(!perms.readonly(), "File is read-only");
+            ensure!(!perms.readonly(), tr("File is read-only"));
             temp.as_file().set_permissions(perms)?;
             temp.persist(path)?;
         } else {
@@ -77,25 +78,28 @@ impl Files {
 }
 
 pub fn fields(kind: &str) -> Vec<(&'static str, &'static str)> {
-    let mut fields = vec![("id", "ID"), ("name", "Name")];
+    let mut fields = vec![("id", "ID"), ("name", tr("Name"))];
     match kind {
-        "local" => fields.push(("shell", "Shell · default or executable")),
+        "local" => fields.push(("shell", tr("Shell · default or executable"))),
         "ssh" => fields.extend([
-            ("host", "SSH alias or hostname"),
-            ("user", "Username"),
-            ("port", "Port"),
+            ("host", tr("SSH alias or hostname")),
+            ("user", tr("Username")),
+            ("port", tr("Port")),
         ]),
-        "wsl" => fields.push(("distribution", "WSL distribution")),
+        "wsl" => fields.push(("distribution", tr("WSL distribution"))),
         _ => fields.extend([
-            ("program", "Executable"),
-            ("args", "Arguments · JSON array"),
+            ("program", tr("Executable")),
+            ("args", tr("Arguments · JSON array")),
         ]),
     }
-    fields.extend([("cwd", "Working directory"), ("environment", "Environment")]);
+    fields.extend([
+        ("cwd", tr("Working directory")),
+        ("environment", tr("Environment")),
+    ]);
     if kind != "custom" {
-        fields.push(("tmux", "tmux · auto, off or session name"));
+        fields.push(("tmux", tr("tmux · auto, off or session name")));
     }
-    fields.push(("platforms", "Platforms · comma separated"));
+    fields.push(("platforms", tr("Platforms · comma separated")));
     fields
 }
 pub fn display(row: &Value, key: &str) -> String {

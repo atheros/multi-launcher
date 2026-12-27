@@ -1,10 +1,31 @@
 use super::*;
+use std::sync::{Arc, LazyLock};
+
+static LOGO: LazyLock<Arc<RenderImage>> = LazyLock::new(|| {
+    SvgRenderer::new(Arc::new(()))
+        .render_single_frame(include_bytes!("../../assets/Multi-Launcher.svg"), 0.1)
+        .expect("valid application icon")
+});
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Step {
     Welcome,
     Folders,
     Git,
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn setup_logo_is_visible() {
+        assert!(
+            super::LOGO
+                .as_bytes(0)
+                .unwrap()
+                .chunks_exact(4)
+                .any(|p| p[3] != 0)
+        );
+    }
 }
 
 fn callout(title: &'static str, detail: &'static str) -> Div {
@@ -35,30 +56,37 @@ impl Launcher {
         let (index, title, description) = match step {
             Welcome => (
                 1,
-                "Welcome to Multi-Launcher",
-                "Run scripts, open terminals and review changes across your local projects in one window.",
+                tr("Welcome to Multi-Launcher"),
+                tr(
+                    "Run scripts, open terminals and review changes across your local projects in one window.",
+                ),
             ),
             Folders => (
                 2,
-                "Add project folders",
-                "Choose one or more folders. We’ll look inside for Git repositories and packages. You can change these later in the File menu.",
+                tr("Add project folders"),
+                tr(
+                    "Choose one or more folders. We’ll look inside for Git repositories and packages. You can change these later in the File menu.",
+                ),
             ),
             Git => (
                 3,
-                "Before you use Git",
-                "Git tools are still in development. Staging, committing and pushing affect your actual repositories.",
+                tr("Before you use Git"),
+                tr(
+                    "Git tools are still in development. Staging, committing and pushing affect your actual repositories.",
+                ),
             ),
         };
         let next = match step {
-            Welcome => "Get started",
-            Folders if self.workspace.roots.is_empty() => "Skip for now",
-            Folders => "Continue",
-            Git => "Open workspace",
+            Welcome => tr("Get started"),
+            Folders if self.workspace.roots.is_empty() => tr("Skip for now"),
+            Folders => tr("Continue"),
+            Git => tr("Open workspace"),
         };
+        let owner = cx.weak_entity();
         let content = col()
             .gap_4()
             .child(row().gap_3()
-                .child(img("launcher.svg").size(px(42.)))
+                .child(img(LOGO.clone()).size(px(42.)))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child("Multi-Launcher"))
                 .child(div().flex_1())
                 .child(muted(format!("{index} / 3")))
@@ -66,17 +94,23 @@ impl Launcher {
             .child(col().gap_2()
                 .child(div().text_size(px(25.)).font_weight(FontWeight::SEMIBOLD).child(title))
                 .child(div().text_color(rgb(0xb7c1d3)).child(description)))
+            .when(step == Welcome, |el| el.child(language_picker(&self.workspace.language, move |code, win, cx| {
+                let _ = owner.update(cx, |app, cx| {
+                    app.set_language(code, win, cx);
+                    app.save();
+                });
+            })))
             .child(match step {
-                Welcome => callout("Early beta", "Multi-Launcher is still in development. Expect occasional bugs and only run scripts from projects you trust."),
+                Welcome => callout(tr("Early beta"), tr("Multi-Launcher is still in development. Expect occasional bugs and only run scripts from projects you trust.")),
                 Folders => col()
-                    .child(row().child(Button::new("pick-folders").icon(IconName::Plus).label("Add folders")
+                    .child(row().child(Button::new("pick-folders").icon(IconName::Plus).label(tr("Add folders"))
                         .on_click(cx.listener(|app, _, _, cx| app.add_folder(cx)))))
                     .child(self.folder_list(&cx.entity(), 124.)),
-                Git => callout("No Git conflict resolution yet", "If Git reports a conflict, resolve it in your editor or terminal before continuing here."),
+                Git => callout(tr("No Git conflict resolution yet"), tr("If Git reports a conflict, resolve it in your editor or terminal before continuing here.")),
             })
             .when(!self.notice.is_empty(), |el| el.child(div().text_color(rgb(RED)).child(self.notice.clone())))
             .child(row().pt_4().border_t_1().border_color(rgb(EDGE))
-                .when(step != Welcome, |el| el.child(Button::new("previous").ghost().label("Back")
+                .when(step != Welcome, |el| el.child(Button::new("previous").ghost().label(tr("Back"))
                     .on_click(cx.listener(move |app, _, _, cx| {
                         app.setup = Some(if step == Git { Folders } else { Welcome });
                         cx.notify();

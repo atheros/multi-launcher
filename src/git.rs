@@ -1,4 +1,5 @@
 use crate::projects::git;
+use crate::tr;
 use anyhow::{Result, ensure};
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -221,10 +222,10 @@ impl Action {
             Self::Fetch => "Fetch",
             Self::Pull => "Pull",
             Self::Push => "Push",
-            Self::Toggle(files) if files.first().is_some_and(|c| c.staged) => "Unstage",
-            Self::Toggle(_) => "Stage",
-            Self::Commit { push: true, .. } => "Commit and push",
-            Self::Commit { .. } => "Commit",
+            Self::Toggle(files) if files.first().is_some_and(|c| c.staged) => tr("Unstage"),
+            Self::Toggle(_) => tr("Stage"),
+            Self::Commit { push: true, .. } => tr("Commit and push"),
+            Self::Commit { .. } => tr("Commit"),
         }
     }
 }
@@ -268,7 +269,7 @@ pub fn run(
         );
         ensure!(
             !current.blocked,
-            "Resolve conflicts or unsupported paths in Git first"
+            tr("Resolve conflicts or unsupported paths in Git first")
         );
         match action {
             Action::Toggle(files) => {
@@ -307,7 +308,7 @@ pub fn run(
                 execute(cmd, tx)?;
             }
             Action::Commit { message, push } => {
-                ensure!(!message.trim().is_empty(), "Enter a commit message");
+                ensure!(!message.trim().is_empty(), tr("Enter a commit message"));
                 ensure!(
                     current.changes.iter().any(|c| c.staged),
                     "No staged changes"

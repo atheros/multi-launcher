@@ -3,6 +3,8 @@ mod explorer;
 use explorer::{Explorer, Mode};
 mod git;
 mod git_panel;
+mod i18n;
+use i18n::tr;
 mod menus;
 mod navigation;
 mod profile_edit;
@@ -81,7 +83,9 @@ struct Launcher {
 
 impl Launcher {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Find projects"));
+        let workspace = Workspace::load();
+        i18n::select(&workspace.language);
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find Project")));
         let tree = cx.new(|cx| TreeState::new(cx));
         cx.subscribe(&search, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -121,8 +125,7 @@ impl Launcher {
             }
         })
         .detach();
-        let workspace = Workspace::load();
-        let find = cx.new(|cx| InputState::new(window, cx).placeholder("Find in terminal"));
+        let find = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find in Terminal")));
         cx.subscribe(&find, |app, _, event: &InputEvent, cx| match event {
             InputEvent::Change => app.find_matches(cx),
             InputEvent::PressEnter { shift, .. } => app.step_match(*shift, cx),
@@ -180,7 +183,7 @@ impl Launcher {
 
     fn save(&mut self) {
         if let Err(e) = self.workspace.save() {
-            self.notice = format!("Can't save workspace · {e}");
+            self.notice = format!("{} · {e}", tr("Can't save workspace"));
         }
     }
 
@@ -189,7 +192,7 @@ impl Launcher {
             files: false,
             directories: true,
             multiple: true,
-            prompt: Some("Add folders".into()),
+            prompt: Some(tr("Add folders").into()),
         });
         cx.spawn(async move |this, cx| {
             let result = picker.await;
@@ -272,7 +275,7 @@ impl Launcher {
                     app.git.clear();
                     app.github.clear();
                     if errors > 0 {
-                        app.notice = format!("{errors} folders couldn't be read");
+                        app.notice = i18n::interpolate("Unreadable folders: {}", &[&errors]);
                     }
                     if let Some(selected) = app
                         .selected
@@ -527,7 +530,8 @@ impl Launcher {
                         win.refresh();
                     }
                 } else {
-                    app.notice = format!("Script missing · {} / {}", key.0.display(), key.1);
+                    app.notice =
+                        format!("{} · {} / {}", tr("Script missing"), key.0.display(), key.1);
                     cx.notify();
                 }
             });
@@ -585,7 +589,7 @@ impl Launcher {
                             true
                         }
                         Err(e) => {
-                            app.notice = format!("Launch failed · {e}");
+                            app.notice = format!("{} · {e}", tr("Launch failed"));
                             session.live = false;
                             session.status = "Failed".into();
                             app.record(app.notice.clone());
@@ -716,7 +720,7 @@ impl Launcher {
                 }
                 Err(e) => {
                     self.quitting = false;
-                    self.notice = format!("Couldn't stop process · {e}");
+                    self.notice = format!("{} · {e}", tr("Couldn't stop process"));
                     session.restart = false;
                 }
             }

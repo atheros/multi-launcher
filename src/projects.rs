@@ -8,6 +8,8 @@ use std::{
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct Workspace {
+    #[serde(default)]
+    pub language: String,
     // Workspaces saved before onboarding was added are already configured.
     #[serde(default)]
     pub setup_pending: bool,
@@ -48,6 +50,11 @@ impl Workspace {
         if !args.is_empty() {
             return Self {
                 roots: args,
+                language: fs::read(Self::file())
+                    .ok()
+                    .and_then(|data| serde_json::from_slice::<Self>(&data).ok())
+                    .map(|w| w.language)
+                    .unwrap_or_default(),
                 ..Default::default()
             };
         }

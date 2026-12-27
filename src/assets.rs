@@ -23,11 +23,6 @@ pub struct LauncherAssets;
 
 impl AssetSource for LauncherAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        if path == "launcher.svg" {
-            return Ok(Some(Cow::Borrowed(include_bytes!(
-                "../assets/Multi-Launcher.svg"
-            ))));
-        }
         if let Some(svg) = WorkspaceIcons.load(path)? {
             return Ok(Some(svg));
         }
