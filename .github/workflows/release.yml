@@ -1,0 +1,83 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libwayland-dev libxkbcommon-x11-dev libxcb1-dev libssl-dev libzstd-dev librsvg2-bin desktop-file-utils
+      - name: Select pinned Rust
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Package Apple Silicon app
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          node bundle-macos.mjs
+          codesign --verify --deep --strict target/release/Multi-Launcher.app
+          mkdir dist
+          ditto -c -k --keepParent target/release/Multi-Launcher.app dist/Multi-Launcher-macOS-arm64.zip
+      - name: Package portable Windows app and installer
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory dist
+          Compress-Archive -Path target/release/multi-launcher.exe,LICENSE -DestinationPath dist/Multi-Launcher-Windows-x64.zip
+          $version = (Get-Content Cargo.toml | Select-String '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging/windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item dist/Multi-Launcher-Windows-x64-Setup.exe
+      - name: Package Ubuntu deb and AppImage
+        if: runner.os == 'Linux'
+        run: bash packaging/linux.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: packages-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+      - uses: actions/download-artifact@v7
+        if: steps.release.outputs.release_created == 'true'
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist
+      - name: Attach packages to release
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY"
