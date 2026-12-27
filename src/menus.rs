@@ -48,6 +48,7 @@ pub(crate) enum Command {
     ZoomWindow,
     Front,
     Help,
+    Setup,
     Shortcuts,
     Repository,
     Issue,
@@ -399,6 +400,7 @@ impl Snapshot {
         }
         let mut help = vec![
             MenuItem::action(tr("Multi-Launcher Help"), Help),
+            MenuItem::action(tr("Setup Wizard…"), Setup),
             MenuItem::action(tr("Keyboard Shortcuts"), Shortcuts),
             sep(),
             MenuItem::action(tr("Check for Updates…"), Updates),
@@ -623,6 +625,7 @@ impl Launcher {
             }
             Settings => self.settings(window, cx),
             Updates => Self::check_updates(window, cx),
+            Setup => self.setup = Some(ui::Step::Welcome),
             About => Self::info(
                 tr("About Multi-Launcher"),
                 vec![
@@ -801,11 +804,10 @@ impl Launcher {
 
 #[cfg(test)]
 mod tests {
-    use super::{Filter, Jump, Key, MenuItem, Panels, Snapshot};
+    use super::{Filter, Jump, Key, MenuItem, Panels, Setup, Snapshot, Updates};
 
-    #[test]
-    fn run_menu_tracks_selected_script_and_other_sessions() {
-        let mut state = Snapshot {
+    fn idle_snapshot() -> Snapshot {
+        Snapshot {
             panels: Panels::default(),
             filter: Filter::All,
             tree: true,
@@ -818,7 +820,26 @@ mod tests {
             live: false,
             console: false,
             running: vec![],
-        };
+        }
+    }
+
+    #[test]
+    fn help_menu_exposes_setup_and_updates() {
+        let help = idle_snapshot()
+            .build()
+            .into_iter()
+            .find(|m| m.name == "Help")
+            .unwrap();
+        for expected in [Setup, Updates] {
+            assert!(help.items.iter().any(|item| matches!(item,
+                MenuItem::Action { action, .. } if action.partial_eq(&expected) && !item.is_disabled()
+            )));
+        }
+    }
+
+    #[test]
+    fn run_menu_tracks_selected_script_and_other_sessions() {
+        let mut state = idle_snapshot();
         let run = |state: &Snapshot| {
             state
                 .build()

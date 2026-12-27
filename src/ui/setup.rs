@@ -83,53 +83,116 @@ impl Launcher {
             Git => tr("Open workspace"),
         };
         let owner = cx.weak_entity();
+        let header = row()
+            .gap_3()
+            .child(img(LOGO.clone()).size(px(42.)))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Multi-Launcher"),
+            )
+            .child(div().flex_1())
+            .child(muted(format!("{index} / 3")))
+            .children((1..=3).map(|i| {
+                div()
+                    .rounded_full()
+                    .w(px(25.))
+                    .h(px(4.))
+                    .bg(rgb(if i <= index { RUN } else { EDGE }))
+            }));
+        let body = match step {
+            Welcome => col().gap_4()
+                .child(language_picker(&self.workspace.language, move |code, win, cx| {
+                    let _ = owner.update(cx, |app, cx| {
+                        app.set_language(code, win, cx);
+                        app.save();
+                    });
+                }))
+                .child(callout(
+                    tr("Early beta"),
+                    tr("Multi-Launcher is still in development. Expect occasional bugs and only run scripts from projects you trust."),
+                )),
+            Folders => col()
+                .child(row().child(
+                    Button::new("pick-folders")
+                        .icon(IconName::Plus)
+                        .label(tr("Add folders"))
+                        .on_click(cx.listener(|app, _, _, cx| app.add_folder(cx))),
+                ))
+                .child(self.folder_list(&cx.entity(), 124.))
+                .when(self.sessions.values().any(|session| session.live), |el| {
+                    el.child(div().mt_2().text_sm().text_color(rgb(DIRTY))
+                        .child(tr("Stop running scripts before removing folders.")))
+                }),
+            Git => callout(
+                tr("No Git conflict resolution yet"),
+                tr("If Git reports a conflict, resolve it in your editor or terminal before continuing here."),
+            ),
+        };
+        let footer =
+            row()
+                .pt_4()
+                .border_t_1()
+                .border_color(rgb(EDGE))
+                .when(step != Welcome, |el| {
+                    el.child(Button::new("previous").ghost().label(tr("Back")).on_click(
+                        cx.listener(move |app, _, _, cx| {
+                            app.setup = Some(if step == Git { Folders } else { Welcome });
+                            cx.notify();
+                        }),
+                    ))
+                })
+                .child(div().flex_1())
+                .when(!self.workspace.setup_pending && step != Git, |el| {
+                    el.child(
+                        Button::new("return")
+                            .ghost()
+                            .label(tr("Return to workspace"))
+                            .on_click(cx.listener(|app, _, _, cx| {
+                                app.setup = None;
+                                cx.notify();
+                            })),
+                    )
+                })
+                .child(
+                    Button::new("next")
+                        .primary()
+                        .label(next)
+                        .on_click(cx.listener(move |app, _, _, cx| {
+                            app.setup = match step {
+                                Welcome => Some(Folders),
+                                Folders => Some(Git),
+                                Git => {
+                                    if app.workspace.setup_pending {
+                                        app.workspace.setup_pending = false;
+                                        app.scan(cx);
+                                        app.save();
+                                    }
+                                    None
+                                }
+                            };
+                            cx.notify();
+                        })),
+                );
         let content = col()
             .gap_4()
-            .child(row().gap_3()
-                .child(img(LOGO.clone()).size(px(42.)))
-                .child(div().font_weight(FontWeight::SEMIBOLD).child("Multi-Launcher"))
-                .child(div().flex_1())
-                .child(muted(format!("{index} / 3")))
-                .children((1..=3).map(|i| div().rounded_full().w(px(25.)).h(px(4.)).bg(rgb(if i <= index { RUN } else { EDGE })))))
-            .child(col().gap_2()
-                .child(div().text_size(px(25.)).font_weight(FontWeight::SEMIBOLD).child(title))
-                .child(div().text_color(rgb(0xb7c1d3)).child(description)))
-            .when(step == Welcome, |el| el.child(language_picker(&self.workspace.language, move |code, win, cx| {
-                let _ = owner.update(cx, |app, cx| {
-                    app.set_language(code, win, cx);
-                    app.save();
-                });
-            })))
-            .child(match step {
-                Welcome => callout(tr("Early beta"), tr("Multi-Launcher is still in development. Expect occasional bugs and only run scripts from projects you trust.")),
-                Folders => col()
-                    .child(row().child(Button::new("pick-folders").icon(IconName::Plus).label(tr("Add folders"))
-                        .on_click(cx.listener(|app, _, _, cx| app.add_folder(cx)))))
-                    .child(self.folder_list(&cx.entity(), 124.)),
-                Git => callout(tr("No Git conflict resolution yet"), tr("If Git reports a conflict, resolve it in your editor or terminal before continuing here.")),
+            .child(header)
+            .child(
+                col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(px(25.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(title),
+                    )
+                    .child(div().text_color(rgb(0xb7c1d3)).child(description)),
+            )
+            .child(body)
+            .when(!self.notice.is_empty(), |el| {
+                el.child(div().text_color(rgb(RED)).child(self.notice.clone()))
             })
-            .when(!self.notice.is_empty(), |el| el.child(div().text_color(rgb(RED)).child(self.notice.clone())))
-            .child(row().pt_4().border_t_1().border_color(rgb(EDGE))
-                .when(step != Welcome, |el| el.child(Button::new("previous").ghost().label(tr("Back"))
-                    .on_click(cx.listener(move |app, _, _, cx| {
-                        app.setup = Some(if step == Git { Folders } else { Welcome });
-                        cx.notify();
-                    }))))
-                .child(div().flex_1())
-                .child(Button::new("next").primary().label(next)
-                    .on_click(cx.listener(move |app, _, _, cx| {
-                        app.setup = match step {
-                            Welcome => Some(Folders),
-                            Folders => Some(Git),
-                            Git => {
-                                app.workspace.setup_pending = false;
-                                app.scan(cx);
-                                app.save();
-                                None
-                            }
-                        };
-                        cx.notify();
-                    }))));
+            .child(footer);
         col()
             .size_full()
             .items_center()

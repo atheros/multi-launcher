@@ -217,7 +217,7 @@ impl Launcher {
     }
 
     fn folders_changed(&mut self, cx: &mut Context<Self>) {
-        if self.setup.is_none() {
+        if !self.workspace.setup_pending {
             self.scan(cx);
         }
         self.save();

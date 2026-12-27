@@ -29,6 +29,8 @@ Choose a language during setup or open **Settings** and select **Save**. English
 
 The first launch wizard suggests the Git repository enclosing the working directory. Add or remove folders there, or skip this step and use the File menu later. Existing workspaces skip setup. Settings, folders, favorites and terminal approvals are stored in `multi-launcher/workspace.json` in your OS configuration directory. To try a folder without saving workspace changes, run `npm run dev -- "/path/to/projects"`. For an isolated debug workspace, set `MULTI_LAUNCHER_DEV_CONFIG` to an empty directory.
 
+Reopen **Help → Setup Wizard** to revisit the walkthrough or update your language and project folders. Changes in the wizard take effect immediately. Existing favorites, scripts and terminal sessions are preserved.
+
 ## Files and Git
 
 **Files** lists tracked and non-ignored untracked files across the repository. Select a UTF-8 file up to 2 MiB and choose **Edit**. Autosave runs after one idle second unless disabled in Settings. If another tool changes the file, autosave pauses. Use **Review** to compare versions, **Merge** to resolve conflicts, then **Apply** and **Save**.
