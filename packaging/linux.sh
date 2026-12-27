@@ -23,7 +23,7 @@ Version: $version
 Architecture: amd64
 Maintainer: Multi-Launcher <atheros@users.noreply.github.com>
 Depends: git, libfontconfig1, libxkbcommon-x11-0, libwayland-client0, libwayland-cursor0, libxcb1, libvulkan1, libssl3t64
-Recommends: npm
+Recommends: npm, curl
 Description: Run scripts and manage local Git projects in one window.
 EOF
 deb="dist/multi-launcher_${version}_amd64.deb"

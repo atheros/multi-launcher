@@ -13,6 +13,7 @@ mod projects;
 mod runner;
 mod terminals;
 mod ui;
+mod updates;
 use gpui::{prelude::*, *};
 use gpui_component::{
     Root, Theme, ThemeMode, WindowExt,

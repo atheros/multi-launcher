@@ -6,6 +6,7 @@ use std::path::Path;
 #[action(no_json)]
 pub(crate) enum Command {
     About,
+    Updates,
     Settings,
     Hide,
     HideOthers,
@@ -400,6 +401,7 @@ impl Snapshot {
             MenuItem::action(tr("Multi-Launcher Help"), Help),
             MenuItem::action(tr("Keyboard Shortcuts"), Shortcuts),
             sep(),
+            MenuItem::action(tr("Check for Updates…"), Updates),
             MenuItem::action(tr("Open GitHub Repository"), Repository),
             MenuItem::action(tr("Report an Issue…"), Issue),
             sep(),
@@ -620,6 +622,7 @@ impl Launcher {
                 }
             }
             Settings => self.settings(window, cx),
+            Updates => Self::check_updates(window, cx),
             About => Self::info(
                 tr("About Multi-Launcher"),
                 vec![
