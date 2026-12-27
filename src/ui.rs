@@ -1,0 +1,1764 @@
+mod profile_form;
+mod shells;
+mod tools;
+use super::*;
+use gpui_component::{
+    IconName, Sizable, WindowExt,
+    button::{Button, ButtonVariants},
+    input::Input,
+    list::ListItem,
+    menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
+    resizable::{h_resizable, resizable_panel},
+    tooltip::Tooltip,
+    tree::tree,
+};
+use menus::Command;
+use terminals::Target;
+
+const INK: u32 = 0x101217;
+const PANEL: u32 = 0x171a21;
+const HEADER: u32 = 0x1c2028;
+const EDGE: u32 = 0x2b303b;
+const HOVER: u32 = 0x272d38;
+const WHITE: u32 = 0xe6eaf2;
+const MUTED: u32 = 0x969fb2;
+const DIM: u32 = 0x566074;
+const BLUE: u32 = 0x78a9ff;
+const SELECT: u32 = 0x233653;
+const RUN: u32 = 0x50cfe6;
+const DIRTY: u32 = 0xf2b962;
+const RED: u32 = 0xff858d;
+pub fn set_font(size: u8, cx: &mut App) {
+    let mut settings = boltz_terminal::TerminalSettings::get_global(cx).clone();
+    settings.font_size = px(size.clamp(9, 32) as f32);
+    cx.set_global(settings);
+    cx.refresh_windows();
+}
+
+pub fn configure(cx: &mut App) {
+    Theme::global_mut(cx).colors.success = rgb(RUN).into();
+    use boltz_terminal::{TerminalSettings, TerminalTheme};
+    let mut theme = TerminalTheme::default();
+    theme.colors.background = rgb(INK).into();
+    theme.colors.foreground = rgb(WHITE).into();
+    theme.colors.cursor = rgb(BLUE).into();
+    cx.set_global(theme);
+    let mut settings = TerminalSettings::get_global(cx).clone();
+    settings.font_size = px(14.);
+    settings.shell_integration = false;
+    settings.osc52_clipboard = false;
+    cx.set_global(settings);
+}
+
+fn row() -> Div {
+    div().flex().flex_row().items_center().gap_2()
+}
+fn col() -> Div {
+    div().flex().flex_col().min_h_0().min_w_0()
+}
+fn icon(name: &str, color: u32) -> Svg {
+    svg()
+        .path(format!("icons/{name}.svg"))
+        .size(px(15.))
+        .flex_shrink_0()
+        .text_color(rgb(color))
+}
+fn text(s: impl Into<SharedString>) -> Div {
+    div().min_w_0().truncate().child(s.into())
+}
+fn muted(s: impl Into<SharedString>) -> Div {
+    text(s).text_color(rgb(MUTED)).text_size(px(12.))
+}
+fn label(s: impl Into<SharedString>) -> Div {
+    muted(s).font_weight(FontWeight::SEMIBOLD)
+}
+fn bar() -> Div {
+    row()
+        .h(px(48.))
+        .px_3()
+        .flex_shrink_0()
+        .border_b_1()
+        .border_color(rgb(EDGE))
+}
+fn button(id: impl Into<ElementId>, glyph: &str, title: &str, color: u32) -> Stateful<Div> {
+    row()
+        .id(id)
+        .h(px(29.))
+        .px_2()
+        .rounded_md()
+        .flex_shrink_0()
+        .justify_center()
+        .text_size(px(13.))
+        .font_weight(FontWeight::MEDIUM)
+        .cursor_pointer()
+        .text_color(rgb(color))
+        .hover(move |s| s.bg(rgb(if color == 0x0b1b31 { 0x9ac1ff } else { HOVER })))
+        .active(|s| s.bg(rgb(SELECT)))
+        .child(icon(glyph, color))
+        .when(!title.is_empty(), |el| el.child(title.to_owned()))
+}
+
+fn icon_button(
+    id: impl Into<ElementId>,
+    glyph: &str,
+    hint: impl Into<String>,
+    color: u32,
+) -> Stateful<Div> {
+    button(id, glyph, "", color).tooltip(project_tip(hint))
+}
+
+fn dot(color: u32) -> Div {
+    div()
+        .size(px(7.))
+        .rounded_full()
+        .bg(rgb(color))
+        .flex_shrink_0()
+}
+
+fn project_tip(text: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let text = text.into();
+    move |win, cx| {
+        // A hover timer can expire after the user has opened the row menu.
+        if win
+            .context_stack()
+            .iter()
+            .any(|key| key.contains("PopupMenu"))
+        {
+            return cx.new(|_| EmptyView).into();
+        }
+        Tooltip::new(text.clone()).build(win, cx)
+    }
+}
+
+fn hint_icon(
+    id: &'static str,
+    glyph: &str,
+    color: u32,
+    size: f32,
+    hint: impl Into<String>,
+) -> Stateful<Div> {
+    row()
+        .id(id)
+        .w(px(18.))
+        .h(px(24.))
+        .justify_center()
+        .flex_shrink_0()
+        .child(icon(glyph, color).size(px(size)))
+        .tooltip(project_tip(hint))
+}
+
+fn copy_item(label: &'static str, value: String) -> PopupMenuItem {
+    PopupMenuItem::new(label)
+        .icon(IconName::Copy)
+        .on_click(move |_, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(value.clone()));
+        })
+}
+
+impl Launcher {
+    fn status_bar(&self, cx: &mut Context<Self>) -> Div {
+        let repos = self.projects.iter().filter(|p| p.repo == p.path).count();
+        let running = self.sessions.values().filter(|s| s.live).count();
+        let color = if running > 0 { RUN } else { MUTED };
+        row()
+            .h(px(30.))
+            .flex_shrink_0()
+            .bg(rgb(HEADER))
+            .border_t_1()
+            .border_color(rgb(EDGE))
+            .px_3()
+            .child(muted(if self.scanning {
+                "Scanning folders…".into()
+            } else {
+                format!(
+                    "{repos} repositories  ·  {} subprojects",
+                    self.projects.len() - repos
+                )
+            }))
+            .child(div().flex_1())
+            .when(self.panels.maximized, |el| {
+                el.child(
+                    button("restore", "minimize", "Restore panels", BLUE).on_click(
+                        cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx)),
+                    ),
+                )
+            })
+            .child(
+                row()
+                    .id("live")
+                    .gap_1()
+                    .px_2()
+                    .h_full()
+                    .cursor_pointer()
+                    .rounded_sm()
+                    .hover(|s| s.bg(rgb(HOVER)))
+                    .child(dot(color))
+                    .child(muted(format!("{running} running")).text_color(rgb(color)))
+                    .on_click(cx.listener(|app, _, win, cx| {
+                        app.execute(Command::Tab(Filter::Running), win, cx)
+                    })),
+            )
+    }
+
+    pub(super) fn open_folders(launcher: Entity<Self>, window: &mut Window, cx: &mut App) {
+        // Enter should dismiss the dialog, not remove the first folder.
+        let done = cx.focus_handle();
+        let initial_focus = done.clone();
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let app = launcher.read(cx);
+            let live = app.sessions.values().any(|session| session.live);
+            let roots = &app.workspace.roots;
+            let list = col()
+                .id("roots")
+                .mt_3()
+                .max_h(px(260.))
+                .overflow_y_scroll()
+                .rounded_md()
+                .border_1()
+                .border_color(rgb(EDGE))
+                .bg(rgb(INK))
+                .when(roots.is_empty(), |list| {
+                    list.child(
+                        row()
+                            .h(px(88.))
+                            .justify_center()
+                            .child(icon("folder-open", MUTED))
+                            .child(muted("No folders added")),
+                    )
+                })
+                .children(roots.iter().enumerate().map(|(i, path)| {
+                    let owner = launcher.clone();
+                    let full_path = path.display().to_string();
+                    row()
+                        .id(("root", i))
+                        .h(px(60.))
+                        .px_3()
+                        .gap_3()
+                        .flex_shrink_0()
+                        .when(i > 0, |row| row.border_t_1().border_color(rgb(EDGE)))
+                        .child(icon("folder-open", BLUE).size(px(18.)))
+                        .child(
+                            col()
+                                .flex_1()
+                                .id("path")
+                                .child(text(projects::name(path)).font_weight(FontWeight::MEDIUM))
+                                .child(muted(full_path.clone()))
+                                .tooltip(project_tip(full_path.clone())),
+                        )
+                        .when(!live, |row| {
+                            row.child(
+                                Button::new(("remove", i))
+                                    .small()
+                                    .ghost()
+                                    .label("Remove")
+                                    .accessibility_label(format!("Remove {full_path}"))
+                                    .on_click(move |_, _, cx| {
+                                        owner.update(cx, |app, cx| {
+                                            app.workspace.roots.remove(i);
+                                            app.scan(cx);
+                                            app.save();
+                                        });
+                                    }),
+                            )
+                        })
+                }));
+            let owner = launcher.clone();
+            dialog
+                .centered()
+                .w(px(560.))
+                .bg(rgb(PANEL))
+                .border_color(rgb(EDGE))
+                .text_color(rgb(WHITE))
+                .text_size(px(14.))
+                .title("Project folders")
+                .child(muted(
+                    "Multi Launcher scans these folders and their subfolders for Git repositories.",
+                ))
+                .child(list)
+                .when(live, |dialog| {
+                    dialog.child(
+                        row()
+                            .mt_3()
+                            .child(icon("circle-alert", DIRTY))
+                            .child(muted("Stop running scripts before removing folders.")),
+                    )
+                })
+                .footer(
+                    row()
+                        .child(
+                            Button::new("add-folder")
+                                .icon(IconName::Plus)
+                                .label("Add folder")
+                                .on_click(move |_, _, cx| {
+                                    owner.update(cx, |app, cx| app.add_folder(cx))
+                                }),
+                        )
+                        .child(div().flex_1())
+                        .child(
+                            Button::new("done")
+                                .track_focus(&done)
+                                .primary()
+                                .label("Done")
+                                .on_click(|_, window, cx| window.close_dialog(cx)),
+                        ),
+                )
+        });
+        initial_focus.focus(window, cx);
+    }
+
+    fn sidebar(&self, cx: &mut Context<Self>) -> Div {
+        use navigation::Kind;
+        let count = self.sessions.values().filter(|s| s.live).count();
+        let scanning = self.scanning;
+        let tree_view = self.tree_tabs.contains(&self.filter);
+        let empty = self.tree.read(cx).entry(0).is_none();
+        let owner = cx.weak_entity();
+        let menu_owner = owner.clone();
+        let rows =
+            tree(&self.tree, move |ix, entry, selected, _, cx| {
+                let item = entry.item();
+                let path = std::path::Path::new(item.id.as_ref() as &str);
+                let Some(entity) = owner.upgrade() else {
+                    return ListItem::new(ix);
+                };
+                let app = entity.read(cx);
+                let Some(node) = app.nav.nodes.get(path) else {
+                    return ListItem::new(ix);
+                };
+                let tree = app.tree_tabs.contains(&app.filter);
+                let (glyph, description) = match node.kind {
+                    Kind::Root => ("hard-drive", "Scan folder"),
+                    Kind::Folder => (
+                        if entry.is_expanded() {
+                            "folder-open"
+                        } else {
+                            "folder"
+                        },
+                        "Folder",
+                    ),
+                    Kind::Repository => ("square-terminal", "Git repository"),
+                    Kind::Multi => ("network", "Git repository with subprojects"),
+                    Kind::Package => ("file-text", "Subproject"),
+                };
+                let tint = if selected {
+                    BLUE
+                } else if matches!(node.kind, Kind::Multi | Kind::Root) {
+                    0xa6c5fa
+                } else {
+                    MUTED
+                };
+                let running = app
+                    .sessions
+                    .iter()
+                    .filter(|(k, s)| {
+                        s.live
+                            && if tree {
+                                k.0.starts_with(path)
+                            } else {
+                                k.0 == path
+                            }
+                    })
+                    .count();
+                let mut line = row().flex_1().min_w_0().gap_0().h_full();
+                if entry.is_folder() {
+                    let (arrow, hint) = if entry.is_expanded() {
+                        ("chevron-down", "Collapse")
+                    } else {
+                        ("chevron-right", "Expand")
+                    };
+                    line = line.child(hint_icon("expand", arrow, MUTED, 13., hint));
+                } else if tree {
+                    line = line.child(div().w(px(18.)).flex_shrink_0());
+                }
+                line = line
+                    .child(hint_icon("kind", glyph, tint, 15., description))
+                    .child(
+                        text(item.label.clone())
+                            .text_size(px(13.))
+                            .flex_1()
+                            .mx_1()
+                            .id("path")
+                            .tooltip(project_tip(path.display().to_string())),
+                    );
+                if app.filter == Filter::All && app.workspace.active.contains(path) {
+                    line = line.child(hint_icon("active", "star-fill", BLUE, 13., "In Favorites"));
+                }
+                if let Some(repo) = &node.repo {
+                    let (mark, color, tip) = match app.git.get(repo) {
+                        Some(Some(true)) => (
+                            "circle-alert",
+                            DIRTY,
+                            "Git · Uncommitted changes or untracked files",
+                        ),
+                        Some(Some(false)) => ("circle-check", MUTED, "Git · Clean working tree"),
+                        Some(None) => ("minus", DIM, "Git · Status unavailable"),
+                        None => ("minus", DIM, "Git · Checking status…"),
+                    };
+                    line = line.child(hint_icon(
+                        "git",
+                        mark,
+                        color,
+                        14.,
+                        format!("{tip} · {}", projects::name(repo)),
+                    ));
+                }
+                if running > 0 {
+                    let suffix = if running == 1 {
+                        "script running"
+                    } else {
+                        "scripts running"
+                    };
+                    line = line.child(hint_icon(
+                        "live",
+                        "play",
+                        RUN,
+                        13.,
+                        format!("{running} {suffix} in {}", node.label),
+                    ));
+                } else if node.repo.is_some() {
+                    line = line.child(hint_icon(
+                        "live",
+                        "square",
+                        DIM,
+                        13.,
+                        "Idle · No scripts running",
+                    ));
+                }
+                ListItem::new(ix)
+                    .h(px(32.))
+                    .pl(px(3. + entry.depth() as f32 * 13.))
+                    .pr_1()
+                    .rounded_md()
+                    .when(selected, |s| s.bg(rgb(SELECT)))
+                    .child(line)
+            })
+            .context_menu(move |_, entry, menu, _, cx| {
+                let Some(entity) = menu_owner.upgrade() else {
+                    return menu;
+                };
+                let app = entity.read(cx);
+                let path = PathBuf::from(entry.item().id.as_ref() as &str);
+                let Some(node) = app.nav.nodes.get(&path) else {
+                    return menu;
+                };
+                let mut menu = menu;
+                if node.repo.is_some() {
+                    let stars = app.filter == Filter::All;
+                    let (label, glyph) = if app.workspace.active.contains(&path) {
+                        (
+                            "Remove from Favorites",
+                            if stars {
+                                IconName::StarOff
+                            } else {
+                                IconName::Minus
+                            },
+                        )
+                    } else {
+                        (
+                            "Add to Favorites",
+                            if stars {
+                                IconName::Star
+                            } else {
+                                IconName::Plus
+                            },
+                        )
+                    };
+                    let target = path.clone();
+                    let owner = menu_owner.clone();
+                    menu =
+                        menu.item(PopupMenuItem::new(label).icon(glyph).on_click(
+                            move |_, _, cx| {
+                                let _ = owner
+                                    .update(cx, |app, cx| app.toggle_active(target.clone(), cx));
+                            },
+                        ))
+                        .separator();
+                }
+                let folder = path.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(menus::OPEN_FOLDER)
+                        .icon(IconName::FolderOpen)
+                        .on_click(move |_, _, cx| cx.open_with_system(&folder)),
+                );
+                for (title, editor) in [("Open in Terminal", false), ("Open in Editor", true)] {
+                    let target = path.clone();
+                    let owner = menu_owner.clone();
+                    menu = menu.item(PopupMenuItem::new(title).on_click(move |_, _, cx| {
+                        let _ = owner.update(cx, |app, cx| {
+                            app.open_tool(&target, editor);
+                            cx.notify();
+                        });
+                    }));
+                }
+                menu = menu
+                    .separator()
+                    .item(copy_item("Copy Path", path.display().to_string()));
+                if let Some(repo) = &node.repo {
+                    let owner = menu_owner.clone();
+                    let target = path.clone();
+                    let busy = app.repositories.get(repo).is_some_and(|s| s.busy.is_some());
+                    menu = menu.separator().item(
+                        PopupMenuItem::new("Git Pull (fast-forward only)")
+                            .disabled(busy)
+                            .on_click(move |_, _, cx| {
+                                let _ = owner.update(cx, |app, cx| {
+                                    app.select(target.clone(), cx);
+                                    app.rebuild(cx);
+                                    app.run_git(git::Action::Pull, cx);
+                                });
+                            }),
+                    );
+                    if repo != &path {
+                        let root = repo.clone();
+                        menu = menu
+                            .item(
+                                PopupMenuItem::new("Open Git repository folder")
+                                    .icon(IconName::Folder)
+                                    .on_click(move |_, _, cx| cx.open_with_system(&root)),
+                            )
+                            .item(copy_item(
+                                "Copy Git repository path",
+                                repo.display().to_string(),
+                            ));
+                    }
+                    if let Some(link) = app.github.get(repo) {
+                        let url = link.clone();
+                        menu = menu
+                            .separator()
+                            .item(
+                                PopupMenuItem::new("Open on GitHub")
+                                    .icon(IconName::Github)
+                                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                            )
+                            .item(copy_item("Copy GitHub URL", link.clone()));
+                    }
+                }
+                menu
+            });
+        col()
+            .size_full()
+            .bg(rgb(PANEL))
+            .border_r_1()
+            .border_color(rgb(EDGE))
+            .child(
+                bar()
+                    .border_b_0()
+                    .child(text("Projects").font_weight(FontWeight::SEMIBOLD))
+                    .child(div().flex_1())
+                    .child(
+                        icon_button(
+                            "scan",
+                            "refresh-cw",
+                            if scanning {
+                                "Scanning…"
+                            } else {
+                                "Rescan projects"
+                            },
+                            if scanning { BLUE } else { MUTED },
+                        )
+                        .on_click(
+                            cx.listener(|app, _, win, cx| app.execute(Command::Scan, win, cx)),
+                        ),
+                    )
+                    .child(
+                        Button::new("project-options")
+                            .ghost()
+                            .small()
+                            .icon(IconName::Ellipsis)
+                            .tooltip("Project options")
+                            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                                menu.menu("Add Project Folder…", Box::new(Command::Add))
+                                    .menu("Manage Project Folders…", Box::new(Command::Folders))
+                                    .separator()
+                                    .menu_with_disabled(
+                                        "Rescan Projects",
+                                        Box::new(Command::Scan),
+                                        scanning,
+                                    )
+                                    .separator()
+                                    .item(
+                                        PopupMenuItem::new("Flat List")
+                                            .checked(!tree_view)
+                                            .action(Box::new(Command::Tree(false))),
+                                    )
+                                    .item(
+                                        PopupMenuItem::new("Tree")
+                                            .checked(tree_view)
+                                            .action(Box::new(Command::Tree(true))),
+                                    )
+                            }),
+                    ),
+            )
+            .child(
+                div().px_3().child(
+                    Input::new(&self.search)
+                        .prefix(hint_icon(
+                            "find",
+                            "search",
+                            MUTED,
+                            15.,
+                            "Find a project by name or path",
+                        ))
+                        .cleanable(true),
+                ),
+            )
+            .child(
+                row().gap_1().p_3().children(
+                    [
+                        (Filter::Active, "Favorites"),
+                        (Filter::Running, "Running"),
+                        (Filter::All, "All"),
+                    ]
+                    .into_iter()
+                    .map(|(filter, title)| {
+                        let selected = filter == self.filter;
+                        row()
+                            .id(title)
+                            .flex_1()
+                            .h(px(27.))
+                            .rounded_md()
+                            .justify_center()
+                            .cursor_pointer()
+                            .text_size(px(12.))
+                            .text_color(rgb(if selected { WHITE } else { MUTED }))
+                            .when(selected, |s| s.bg(rgb(SELECT)))
+                            .hover(|s| s.bg(rgb(HOVER)))
+                            .gap_1()
+                            .child(title)
+                            .when(filter == Filter::Running && count > 0, |el| {
+                                el.child(
+                                    text(count.to_string())
+                                        .px_1()
+                                        .rounded_sm()
+                                        .text_size(px(11.))
+                                        .font_weight(FontWeight::BOLD)
+                                        .bg(rgb(RUN))
+                                        .text_color(rgb(INK)),
+                                )
+                            })
+                            .on_click(cx.listener(move |app, _, _, cx| {
+                                app.filter = filter;
+                                app.rebuild(cx);
+                            }))
+                    }),
+                ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .px_2()
+                    .when(!empty, |el| el.child(rows))
+                    .when(empty, |el| {
+                        el.child(
+                            muted(if self.scanning {
+                                "Scanning folders…"
+                            } else if !self.search.read(cx).value().trim().is_empty() {
+                                "No matching projects"
+                            } else if self.filter == Filter::Active {
+                                "Open All to star your favorite projects"
+                            } else if self.filter == Filter::Running {
+                                "No running scripts"
+                            } else {
+                                "No projects found"
+                            })
+                            .p_2(),
+                        )
+                    }),
+            )
+    }
+
+    fn script_list(&self, path: &PathBuf, cx: &mut Context<Self>) -> Div {
+        col()
+            .size_full()
+            .bg(rgb(PANEL))
+            .border_r_1()
+            .border_color(rgb(EDGE))
+            .child(
+                bar()
+                    .child(text("Scripts").font_weight(FontWeight::SEMIBOLD))
+                    .child(muted(self.scripts.len().to_string()))
+                    .child(div().flex_1())
+                    .child(
+                        icon_button("reload", "refresh-cw", "Refresh scripts", MUTED).on_click(
+                            cx.listener(|app, _, _, cx| {
+                                app.notice.clear();
+                                if let Some(path) = app.selected.clone() {
+                                    app.select(path, cx);
+                                }
+                            }),
+                        ),
+                    ),
+            )
+            .child(
+                col()
+                    .id("scripts")
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .p_2()
+                    .gap_1()
+                    .when(self.scripts.is_empty(), |el| {
+                        el.child(
+                            muted(if self.scripts_task.is_some() {
+                                "Loading scripts…"
+                            } else {
+                                "No package scripts"
+                            })
+                            .p_2(),
+                        )
+                    })
+                    .children(
+                        self.scripts
+                            .iter()
+                            .enumerate()
+                            .map(|(index, (name, command))| {
+                                let key = Key(path.clone(), name.clone());
+                                let live = self.sessions.get(&key).is_some_and(|s| s.live);
+                                let active = self.key().as_ref() == Some(&key);
+                                let target = key.clone();
+                                let definition = command.clone();
+                                let owner = cx.weak_entity();
+                                let ready =
+                                    self.sessions.get(&key).is_some_and(|s| s.console.is_some());
+                                let name = name.clone();
+                                row()
+                                    .id(("script", index))
+                                    .rounded_md()
+                                    .flex_shrink_0()
+                                    .p_2()
+                                    .cursor_pointer()
+                                    .when(active, |s| s.bg(rgb(SELECT)))
+                                    .when(!active, |s| s.hover(|s| s.bg(rgb(HOVER))))
+                                    .child(
+                                        col()
+                                            .flex_1()
+                                            .gap_1()
+                                            .child(row().when(live, |s| s.child(dot(RUN))).child(
+                                                text(name.clone()).font_weight(FontWeight::MEDIUM),
+                                            ))
+                                            .child(muted(command.clone())),
+                                    )
+                                    .child(
+                                        button(
+                                            ("play", index),
+                                            if live { "square-terminal" } else { "play" },
+                                            "",
+                                            if live { RUN } else { BLUE },
+                                        )
+                                        .on_click(
+                                            cx.listener(move |app, _, win, cx| {
+                                                cx.stop_propagation();
+                                                app.script_view();
+                                                app.script = Some(key.1.clone());
+                                                if !live {
+                                                    app.start(key.clone(), win, cx);
+                                                }
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    )
+                                    .on_click(cx.listener(
+                                        move |app, event: &ClickEvent, win, cx| {
+                                            app.script_view();
+                                            app.script = Some(name.clone());
+                                            if event.click_count() == 2 && !live {
+                                                app.execute(Command::Run, win, cx);
+                                            }
+                                            cx.notify();
+                                        },
+                                    ))
+                                    .context_menu(move |menu, _, _| {
+                                        let action =
+                                            |title: &'static str, cmd: Command, disabled: bool| {
+                                                let key = target.clone();
+                                                let owner = owner.clone();
+                                                PopupMenuItem::new(title)
+                                                    .disabled(disabled)
+                                                    .on_click(move |_, win, cx| {
+                                                        let _ = owner.update(cx, |app, cx| {
+                                                            app.script_action(
+                                                                key.clone(),
+                                                                cmd.clone(),
+                                                                win,
+                                                                cx,
+                                                            )
+                                                        });
+                                                    })
+                                            };
+                                        menu.item(action("Run", Command::Run, live))
+                                            .item(action(
+                                                "Restart",
+                                                Command::Restart,
+                                                !live || !ready,
+                                            ))
+                                            .item(action("Stop", Command::Stop, !live))
+                                            .separator()
+                                            .item(copy_item(
+                                                "Copy Run Command",
+                                                format!("npm run {}", target.1),
+                                            ))
+                                            .item(copy_item(
+                                                "Copy Script Definition",
+                                                definition.clone(),
+                                            ))
+                                            .separator()
+                                            .item(
+                                                action(
+                                                    "Force Kill…",
+                                                    Command::Kill,
+                                                    !live || !ready,
+                                                )
+                                                .danger(),
+                                            )
+                                    })
+                            }),
+                    ),
+            )
+    }
+
+    fn terminal_surface(console: &Console, script_live: Option<bool>, cx: &App) -> Div {
+        let focus = console.view.focus_handle(cx);
+        let term = console.term.clone();
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .on_action(move |key: &menus::ControlByte, _, cx| {
+                term.update(cx, |t, _| t.input(vec![key.0]));
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .p_2()
+                    .on_action(|_: &gpui_component::input::Copy, win, cx| {
+                        win.dispatch_action(Box::new(boltz_terminal::Copy), cx)
+                    })
+                    .on_action(|_: &gpui_component::input::Paste, win, cx| {
+                        win.dispatch_action(Box::new(boltz_terminal::Paste), cx)
+                    })
+                    .on_action(|_: &gpui_component::input::SelectAll, win, cx| {
+                        win.dispatch_action(Box::new(boltz_terminal::SelectAll), cx)
+                    })
+                    .child(console.view.clone())
+                    .context_menu(move |menu, _, _| {
+                        menu.action_context(focus.clone())
+                            .menu("Copy", Box::new(boltz_terminal::Copy))
+                            .menu("Paste", Box::new(boltz_terminal::Paste))
+                            .menu("Select All", Box::new(boltz_terminal::SelectAll))
+                            .separator()
+                            .menu("Find…", Box::new(Command::FindTerminal))
+                            .menu("Clear Terminal", Box::new(boltz_terminal::Clear))
+                            .when_some(script_live, |menu, live| {
+                                menu.separator()
+                                    .menu_with_disabled(
+                                        "Restart Script",
+                                        Box::new(Command::Restart),
+                                        !live,
+                                    )
+                                    .item(
+                                        PopupMenuItem::new("Force Kill…")
+                                            .danger()
+                                            .disabled(!live)
+                                            .action(Box::new(Command::Kill)),
+                                    )
+                            })
+                    }),
+            )
+    }
+    fn console(&self, cx: &mut Context<Self>) -> Div {
+        if let Some(repo) = self.repo()
+            && let Some(state) = self.repositories.get(repo).filter(|s| s.show)
+        {
+            return self.git_console(repo, state, cx);
+        }
+        let Some(key) = self.key() else {
+            return col()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .gap_3()
+                .child(icon("folder-open", DIM).size(px(32.)))
+                .child(text("Choose a package with scripts"))
+                .child(muted("Expand a repository to see its packages."));
+        };
+        let session = self.sessions.get(&key);
+        let live = session.is_some_and(|s| s.live);
+        let cmd = format!("npm run {}", key.1);
+        let mut controls = bar()
+            .child(icon("square-terminal", MUTED))
+            .child(text(cmd.clone()).flex_1().font_weight(FontWeight::MEDIUM))
+            .when_some(session, |el, s| {
+                el.child(muted(s.status.clone()).text_color(rgb(if live { RUN } else { MUTED })))
+            });
+        if live {
+            if session.unwrap().console.is_some() {
+                for (action, glyph, color) in
+                    [("Stop", "square", WHITE), ("Restart", "rotate-cw", BLUE)]
+                {
+                    let id = key.clone();
+                    controls = controls.child(icon_button(action, glyph, action, color).on_click(
+                        cx.listener(move |app, _, _, cx| app.control(id.clone(), action, cx)),
+                    ));
+                }
+            }
+        } else if session.is_some() {
+            let id = key.clone();
+            controls = controls.child(
+                icon_button("rerun", "play", "Run again", BLUE)
+                    .on_click(cx.listener(move |app, _, win, cx| app.start(id.clone(), win, cx))),
+            );
+        }
+        controls = controls.child(
+            icon_button(
+                "maximize",
+                if self.panels.maximized {
+                    "minimize"
+                } else {
+                    "maximize"
+                },
+                if self.panels.maximized {
+                    "Restore panels"
+                } else {
+                    "Maximize terminal"
+                },
+                MUTED,
+            )
+            .on_click(cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx))),
+        );
+        let mut panel = col().size_full().bg(rgb(INK)).child(controls);
+        if let Some(console) = session.and_then(|s| s.console.as_ref()) {
+            if self.finding == Some(Target::Script(key.clone())) {
+                panel = panel.child(self.find_bar(console, cx));
+            }
+            panel = panel.child(Self::terminal_surface(console, Some(live), cx));
+        } else if !live {
+            let command = self
+                .scripts
+                .iter()
+                .find(|(n, _)| n == &key.1)
+                .map(|(_, cmd)| cmd.clone())
+                .unwrap_or_default();
+            panel = panel.child(
+                col()
+                    .flex_1()
+                    .items_center()
+                    .justify_center()
+                    .gap_3()
+                    .px_4()
+                    .child(
+                        row()
+                            .size(px(48.))
+                            .rounded_xl()
+                            .bg(rgb(HEADER))
+                            .justify_center()
+                            .child(icon("square-terminal", BLUE).size(px(25.))),
+                    )
+                    .child(
+                        text(cmd)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(px(18.)),
+                    )
+                    .child(muted(command))
+                    .child(
+                        button("run", "play", "Run script", 0x0b1b31)
+                            .bg(rgb(BLUE))
+                            .px_4()
+                            .h(px(34.))
+                            .mt_2()
+                            .on_click(
+                                cx.listener(move |app, _, win, cx| app.start(key.clone(), win, cx)),
+                            ),
+                    ),
+            );
+        }
+        panel
+    }
+
+    fn git_bar(&self, repo: &PathBuf, compact: bool, cx: &mut Context<Self>) -> Div {
+        use git::Action::*;
+        let state = self.repositories.get(repo);
+        let summary = state.and_then(|s| s.summary.as_ref());
+        let busy = state.and_then(|s| s.busy.as_ref());
+        let mut toolbar = bar().h(px(39.)).bg(rgb(PANEL)).gap_1().overflow_hidden();
+        if let Some(s) = summary {
+            let diverged = s.ahead > 0 && s.behind > 0;
+            let counts = if s.upstream.is_some() {
+                format!("↓{}  ↑{}", s.behind, s.ahead)
+            } else {
+                String::new()
+            };
+            let branch = format!(
+                "{} · {} · {} behind, {} ahead{}",
+                s.branch,
+                s.upstream.as_deref().unwrap_or("No upstream"),
+                s.behind,
+                s.ahead,
+                if diverged {
+                    " · Diverged, fast-forward unavailable"
+                } else {
+                    ""
+                }
+            );
+            toolbar = toolbar.child(
+                row()
+                    .id("branch")
+                    .gap_1()
+                    .min_w_0()
+                    .flex_1()
+                    .when(!compact, |el| el.child(muted("Branch")))
+                    .child(
+                        text(s.branch.clone())
+                            .text_color(rgb(BLUE))
+                            .font_weight(FontWeight::MEDIUM),
+                    )
+                    .when(diverged, |el| el.child(icon("circle-alert", DIRTY)))
+                    .child(muted(counts).flex_shrink_0().text_color(rgb(if diverged {
+                        DIRTY
+                    } else {
+                        WHITE
+                    })))
+                    .tooltip(project_tip(branch)),
+            );
+            let files = format!(
+                "{} added ({} untracked), {} modified, {} deleted · Entire repository",
+                s.added, s.untracked, s.modified, s.deleted
+            );
+            let lines = format!(
+                "{} insertions, {} deletions since HEAD{}",
+                s.insertions,
+                s.deletions,
+                if s.partial {
+                    " · Some new files skipped"
+                } else {
+                    ""
+                }
+            );
+            toolbar = toolbar
+                .child(
+                    row()
+                        .id("files")
+                        .gap_1()
+                        .px_1()
+                        .child(muted("Files"))
+                        .child(muted(format!("+{}", s.added)).text_color(rgb(RUN)))
+                        .child(muted(format!("~{}", s.modified)).text_color(rgb(DIRTY)))
+                        .child(muted(format!("−{}", s.deleted)).text_color(rgb(RED)))
+                        .cursor_pointer()
+                        .on_click(cx.listener(|app, _, _, cx| app.switch_mode(Mode::Changes, cx)))
+                        .tooltip(project_tip(files)),
+                )
+                .child(
+                    row()
+                        .id("lines")
+                        .gap_1()
+                        .px_1()
+                        .child(muted(if s.partial { "Lines*" } else { "Lines" }))
+                        .child(muted(format!("+{}", s.insertions)).text_color(rgb(RUN)))
+                        .child(muted(format!("−{}", s.deletions)).text_color(rgb(RED)))
+                        .tooltip(project_tip(lines)),
+                );
+        } else {
+            let error = state.and_then(|s| s.error.clone());
+            toolbar = toolbar.child(
+                row()
+                    .id("git-summary")
+                    .flex_1()
+                    .min_w_0()
+                    .child(muted(if error.is_some() {
+                        "Git unavailable"
+                    } else {
+                        "Checking Git…"
+                    }))
+                    .tooltip(project_tip(
+                        error.unwrap_or_else(|| repo.display().to_string()),
+                    )),
+            );
+        }
+        for (action, glyph, hint, highlight) in [
+            (Fetch, "refresh-cw", "Fetch upstream changes", false),
+            (
+                Pull,
+                "arrow-down",
+                "Pull · Fast-forward only",
+                summary.is_some_and(|s| s.behind > 0),
+            ),
+            (
+                Push,
+                "arrow-up",
+                "Push committed changes to upstream",
+                summary.is_some_and(|s| s.ahead > 0),
+            ),
+        ] {
+            let missing = action != Fetch && summary.is_none_or(|s| s.upstream.is_none());
+            let disabled = busy.is_some() || missing;
+            let color = if busy == Some(&action) {
+                RUN
+            } else if disabled {
+                DIM
+            } else if highlight {
+                BLUE
+            } else {
+                WHITE
+            };
+            let title = if compact { "" } else { action.label() };
+            let hint = if missing {
+                "Requires a branch with an upstream"
+            } else {
+                hint
+            };
+            toolbar = toolbar.child(
+                button(action.label(), glyph, title, color)
+                    .gap_1()
+                    .when(disabled, |el| el.cursor_default())
+                    .when(!disabled, |el| {
+                        el.on_click(
+                            cx.listener(move |app, _, _, cx| app.run_git(action.clone(), cx)),
+                        )
+                    })
+                    .tooltip(project_tip(hint)),
+            );
+        }
+        let tint = if busy.is_some() {
+            RUN
+        } else if state.is_some_and(|s| s.failed) {
+            RED
+        } else if state.is_some_and(|s| s.show) {
+            BLUE
+        } else {
+            MUTED
+        };
+        toolbar.child(
+            icon_button("git-output", "square-terminal", "Toggle Git console", tint).on_click(
+                cx.listener(|app, _, _, cx| {
+                    if let Some(repo) = app.repo().cloned() {
+                        let state = app.repositories.entry(repo).or_default();
+                        state.show = !state.show;
+                        cx.notify();
+                    }
+                }),
+            ),
+        )
+    }
+
+    fn git_console(
+        &self,
+        repo: &std::path::Path,
+        state: &git_panel::Repository,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        col()
+            .size_full()
+            .bg(rgb(INK))
+            .child(
+                bar()
+                    .child(icon("square-terminal", BLUE))
+                    .child(
+                        text(format!("Git · {}", projects::name(repo)))
+                            .flex_1()
+                            .font_weight(FontWeight::MEDIUM),
+                    )
+                    .when_some(state.busy.as_ref(), |el, action| {
+                        el.child(muted(format!("{}…", action.label())).text_color(rgb(RUN)))
+                    })
+                    .child(
+                        icon_button("close-git", "close", "Close Git console", MUTED).on_click(
+                            cx.listener(|app, _, _, cx| {
+                                if let Some(repo) = app.repo().cloned() {
+                                    app.repositories.entry(repo).or_default().show = false;
+                                }
+                                cx.notify();
+                            }),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .id("git-log")
+                    .flex_1()
+                    .min_h_0()
+                    .p_3()
+                    .overflow_y_scroll()
+                    .track_scroll(&state.scroll)
+                    .text_size(px(13.))
+                    .font_family(if cfg!(windows) { "Consolas" } else { "Menlo" })
+                    .when(state.lines.is_empty(), |el| {
+                        el.child(muted("No Git operations yet."))
+                    })
+                    .children(state.lines.iter().map(|line| {
+                        div()
+                            .text_color(rgb(if line.starts_with("$ ") {
+                                BLUE
+                            } else if line.contains("failed")
+                                || line.starts_with("fatal:")
+                                || line.starts_with("error:")
+                            {
+                                RED
+                            } else {
+                                WHITE
+                            }))
+                            .child(line.clone())
+                    })),
+            )
+    }
+
+    fn details(&self, compact: bool, cx: &mut Context<Self>) -> Div {
+        let Some(path) = &self.selected else {
+            return col()
+                .size_full()
+                .justify_center()
+                .items_center()
+                .gap_3()
+                .child(icon("folder-open", BLUE).size(px(36.)))
+                .child(text(if self.scanning {
+                    "Finding Git repositories…"
+                } else {
+                    "Add a folder to find projects"
+                }))
+                .child(
+                    button("empty-add", "plus", "Add folder", BLUE)
+                        .on_click(cx.listener(|app, _, _, cx| app.add_folder(cx))),
+                );
+        };
+        let active = self.workspace.active.contains(path);
+        let (glyph, action) = if active {
+            ("star-fill", "Remove from Favorites")
+        } else {
+            ("star", "Add to Favorites")
+        };
+        let project = self
+            .nav
+            .nodes
+            .get(path)
+            .map(|node| node.label.clone())
+            .unwrap_or_else(|| projects::name(path));
+        let title = bar()
+            .h(px(57.))
+            .bg(rgb(PANEL))
+            .child(
+                col()
+                    .flex_1()
+                    .child(
+                        text(project)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(px(16.)),
+                    )
+                    .child(muted(path.display().to_string())),
+            )
+            .child(
+                icon_button("pin", glyph, action, if active { BLUE } else { MUTED }).on_click(
+                    cx.listener(|app, _, _, cx| {
+                        let path = app.selected.clone().unwrap();
+                        app.toggle_active(path, cx);
+                    }),
+                ),
+            );
+        let details = col()
+            .size_full()
+            .child(title)
+            .when_some(self.repo(), |el, repo| {
+                el.child(self.git_bar(repo, compact, cx))
+            });
+        let content = self.main_content(cx);
+        if self.panels.maximized {
+            return details.child(div().flex_1().min_h_0().child(content));
+        }
+        let group = h_resizable("tools-content")
+            .child(
+                resizable_panel()
+                    .size(px(235.))
+                    .size_range(px(150.)..px(450.))
+                    .visible(!self.panels.hide_tools)
+                    .child(self.tools_panel(path, cx)),
+            )
+            .child(resizable_panel().child(content));
+        details.child(
+            div()
+                .flex()
+                .flex_1()
+                .min_h_0()
+                .child(self.tools_rail(cx))
+                .child(div().min_w_0().flex_1().child(group)),
+        )
+    }
+}
+
+impl Render for Launcher {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.finding.is_some()
+            && (self.finding != self.current_console() || self.find_console().is_none())
+        {
+            self.clear_find(cx);
+        }
+        self.prepare_editor(window, cx);
+        self.prepare_commit(window, cx);
+        self.update_menus(cx);
+        let workspace = if self.panels.hide_projects || self.panels.maximized {
+            self.details(false, cx).into_any_element()
+        } else {
+            h_resizable("workspace")
+                .child(
+                    resizable_panel()
+                        .size(px(320.))
+                        .size_range(px(272.)..px(560.))
+                        .child(self.sidebar(cx)),
+                )
+                .child(
+                    resizable_panel()
+                        .child(self.details(window.viewport_size().width < px(1100.), cx)),
+                )
+                .into_any_element()
+        };
+        col()
+            .size_full()
+            .bg(rgb(INK))
+            .text_color(rgb(WHITE))
+            .text_size(px(14.))
+            .when_some(self.menus.bar.clone(), |el, bar| {
+                el.child(div().h(px(32.)).flex_shrink_0().bg(rgb(HEADER)).child(bar))
+            })
+            .when(!self.notice.is_empty(), |el| {
+                el.child(
+                    bar()
+                        .h(px(34.))
+                        .bg(rgb(HEADER))
+                        .child(icon("circle-alert", DIRTY))
+                        .child(label(self.notice.clone()).flex_1())
+                        .child(button("dismiss", "close", "", MUTED).on_click(cx.listener(
+                            |app, _, _, cx| {
+                                app.notice.clear();
+                                cx.notify();
+                            },
+                        ))),
+                )
+            })
+            .child(div().flex_1().min_h_0().child(workspace))
+            .child(self.status_bar(cx))
+    }
+}
+
+impl Launcher {
+    pub fn info(title: &'static str, lines: Vec<String>, window: &mut Window, cx: &mut App) {
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .centered()
+                .w(px(530.))
+                .bg(rgb(PANEL))
+                .border_color(rgb(EDGE))
+                .text_color(rgb(WHITE))
+                .title(title)
+                .child(
+                    col()
+                        .id("help-content")
+                        .gap_2()
+                        .max_h(px(300.))
+                        .overflow_y_scroll()
+                        .when(lines.is_empty(), |el| el.child(muted("No activity yet")))
+                        .children(lines.iter().map(|line| {
+                            div().flex_shrink_0().text_size(px(14.)).child(line.clone())
+                        })),
+                )
+                .footer(
+                    Button::new("done")
+                        .primary()
+                        .label("Done")
+                        .on_click(|_, win, cx| win.close_dialog(cx)),
+                )
+        });
+    }
+
+    pub fn settings(&self, window: &mut Window, cx: &mut Context<Self>) {
+        use gpui_component::checkbox::Checkbox;
+        let editor = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("code")
+                .default_value(self.workspace.editor.clone())
+        });
+        let size = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(self.workspace.font_size.unwrap_or(14).to_string())
+        });
+        let all = cx.new(|_| self.workspace.start_all);
+        let autosave = cx.new(|_| !self.workspace.disable_autosave);
+        let owner = cx.weak_entity();
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let owner = owner.clone();
+            let editor = editor.clone();
+            let size = size.clone();
+            let startup = all.clone();
+            let toggle = all.clone();
+            let autosave_value = autosave.clone();
+            let autosave_toggle = autosave.clone();
+            let valid = size
+                .read(cx)
+                .value()
+                .parse::<u8>()
+                .ok()
+                .filter(|v| (9..=32).contains(v));
+            dialog
+                .centered()
+                .w(px(460.))
+                .bg(rgb(PANEL))
+                .border_color(rgb(EDGE))
+                .text_color(rgb(WHITE))
+                .title("Settings")
+                .child(label("Editor executable or full path"))
+                .child(Input::new(&editor))
+                .child(label("Terminal font size (9–32 px)"))
+                .child(Input::new(&size))
+                .child(
+                    Checkbox::new("autosave")
+                        .label("Autosave after 1 second of inactivity")
+                        .checked(*autosave.read(cx))
+                        .on_click(move |value, win, cx| {
+                            autosave_toggle.update(cx, |v, _| *v = *value);
+                            win.refresh();
+                        }),
+                )
+                .child(
+                    Checkbox::new("all")
+                        .label("Show All projects on startup")
+                        .checked(*all.read(cx))
+                        .on_click(move |value, win, cx| {
+                            toggle.update(cx, |v, _| *v = *value);
+                            win.refresh();
+                        }),
+                )
+                .footer(
+                    row()
+                        .child(
+                            Button::new("cancel")
+                                .label("Cancel")
+                                .on_click(|_, win, cx| win.close_dialog(cx)),
+                        )
+                        .child(Button::new("save").primary().label("Save").on_click(
+                            move |_, win, cx| {
+                                let Some(font) = size
+                                    .read(cx)
+                                    .value()
+                                    .parse::<u8>()
+                                    .ok()
+                                    .filter(|v| (9..=32).contains(v))
+                                else {
+                                    return;
+                                };
+                                let _ = owner.update(cx, |app, cx| {
+                                    app.workspace.editor =
+                                        editor.read(cx).value().trim().to_owned();
+                                    app.workspace.start_all = *startup.read(cx);
+                                    app.workspace.disable_autosave = !*autosave_value.read(cx);
+                                    app.workspace.font_size = Some(font);
+                                    set_font(font, cx);
+                                    app.save();
+                                    cx.notify();
+                                });
+                                win.close_dialog(cx);
+                            },
+                        )),
+                )
+                .when(valid.is_none(), |d| {
+                    d.child(muted("Enter a size from 9 to 32.").text_color(rgb(DIRTY)))
+                })
+        });
+    }
+
+    fn find_console(&self) -> Option<&Console> {
+        match self.finding.as_ref()? {
+            Target::Script(key) => self.sessions.get(key)?.console.as_ref(),
+            Target::Tab(id) => self.terminals.tabs.get(id)?.console.as_ref(),
+        }
+    }
+    pub fn current_console(&self) -> Option<Target> {
+        if self.explorer.mode == Mode::Terminals
+            && !self
+                .repo()
+                .and_then(|r| self.repositories.get(r))
+                .is_some_and(|s| s.show)
+        {
+            let id = self.terminals.active(self.selected.as_ref()?)?;
+            self.terminals.tabs.get(&id)?.console.as_ref()?;
+            Some(Target::Tab(id))
+        } else {
+            let key = self.key()?;
+            self.sessions.get(&key)?.console.as_ref()?;
+            Some(Target::Script(key))
+        }
+    }
+
+    pub fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = self.current_console() else {
+            return;
+        };
+        self.finding = Some(key);
+        self.find.read(cx).focus_handle(cx).focus(window, cx);
+        self.find_matches(cx);
+    }
+
+    fn clear_find(&mut self, cx: &mut Context<Self>) {
+        self.find_generation += 1;
+        if let Some(console) = self.find_console() {
+            console.term.update(cx, |term, cx| {
+                term.matches.clear();
+                cx.notify();
+            });
+        }
+        self.finding = None;
+    }
+
+    pub fn find_matches(&mut self, cx: &mut Context<Self>) {
+        self.find_generation += 1;
+        let version = self.find_generation;
+        let Some(console) = self.find_console() else {
+            return;
+        };
+        let query = self.find.read(cx).value();
+        let term = console.term.clone();
+        let pattern = format!("(?i){}", regex::escape(&query));
+        let Some(search) = boltz_terminal::Search::new(&pattern).filter(|_| !query.is_empty())
+        else {
+            term.update(cx, |t, cx| {
+                t.matches.clear();
+                cx.notify();
+            });
+            cx.notify();
+            return;
+        };
+        let task = term.update(cx, |t, cx| t.find_matches(search, cx));
+        cx.spawn(async move |owner, cx| {
+            let matches = task.await;
+            let _ = owner.update(cx, |app, cx| {
+                if app.find_generation != version
+                    || app.find_console().is_none_or(|c| c.term != term)
+                {
+                    return;
+                }
+                app.match_index = matches.len().saturating_sub(1);
+                term.update(cx, |t, cx| {
+                    t.matches = matches;
+                    t.activate_match(app.match_index);
+                    cx.notify();
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub fn step_match(&mut self, back: bool, cx: &mut Context<Self>) {
+        let Some(term) = self.find_console().map(|c| c.term.clone()) else {
+            return;
+        };
+        let count = term.read(cx).matches.len();
+        if count == 0 {
+            self.find_matches(cx);
+            return;
+        }
+        self.match_index = (self.match_index + if back { count - 1 } else { 1 }) % count;
+        term.update(cx, |t, cx| {
+            t.activate_match(self.match_index);
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    fn find_bar(&self, console: &Console, cx: &mut Context<Self>) -> Div {
+        let n = console.term.read(cx).matches.len();
+        let focus = console.view.focus_handle(cx);
+        let restore = focus.clone();
+        bar()
+            .capture_action(
+                cx.listener(move |app, _: &gpui_component::input::Escape, win, cx| {
+                    cx.stop_propagation();
+                    app.clear_find(cx);
+                    restore.focus(win, cx);
+                    cx.notify();
+                }),
+            )
+            .bg(rgb(HEADER))
+            .child(
+                div()
+                    .min_w_0()
+                    .flex_1()
+                    .child(Input::new(&self.find).small().cleanable(true)),
+            )
+            .child(muted(if n > 0 {
+                format!("{} / {n}", self.match_index + 1)
+            } else {
+                "0 / 0".into()
+            }))
+            .child(
+                icon_button("prev", "chevron-up", "Previous match", WHITE)
+                    .on_click(cx.listener(|app, _, _, cx| app.step_match(true, cx))),
+            )
+            .child(
+                icon_button("next", "chevron-down", "Next match", WHITE)
+                    .on_click(cx.listener(|app, _, _, cx| app.step_match(false, cx))),
+            )
+            .child(
+                icon_button("close-find", "close", "Close search", MUTED).on_click(cx.listener(
+                    move |app, _, win, cx| {
+                        app.clear_find(cx);
+                        focus.focus(win, cx);
+                        cx.notify();
+                    },
+                )),
+            )
+    }
+}
+
+impl Launcher {
+    pub(super) fn open_quit_dialog(
+        launcher: Entity<Self>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> DialogId {
+        use gpui_component::{ActiveTheme, scroll::ScrollableElement};
+
+        let cancel = cx.focus_handle();
+        let initial_focus = cancel.clone();
+        let id = window.open_dialog(cx, move |dialog, _, cx| {
+            let keys = launcher.read(cx).running_keys();
+            let unsaved = launcher.read(cx).explorer.unsaved();
+            let dirty = !unsaved.is_empty();
+            let shells = launcher.read(cx).terminals.quit_summary();
+            let mono = cx.theme().mono_font_family.clone();
+            let single = keys.len() == 1;
+            let count = if single {
+                "1 script is still running".to_string()
+            } else {
+                format!("{} scripts are still running", keys.len())
+            };
+            let list = col()
+                .h(px(164.))
+                .flex_shrink_0()
+                .rounded_md()
+                .border_1()
+                .border_color(rgb(EDGE))
+                .bg(rgb(INK))
+                .overflow_y_scrollbar()
+                .children(keys.iter().enumerate().map(|(i, key)| {
+                    let path = key.0.display().to_string();
+                    let command = format!("npm run {}", key.1);
+                    col()
+                        .id(("quit-script", i))
+                        .h(px(54.))
+                        .flex_shrink_0()
+                        .justify_center()
+                        .gap_1()
+                        .pl_3()
+                        .pr_5()
+                        .when(i > 0, |row| row.border_t_1().border_color(rgb(EDGE)))
+                        .tooltip(project_tip(format!("{path} · {command}")))
+                        .child(
+                            row()
+                                .justify_between()
+                                .child(text(projects::name(&key.0)).font_weight(FontWeight::MEDIUM))
+                                .child(
+                                    muted(command)
+                                        .text_color(rgb(RUN))
+                                        .font_family(mono.clone()),
+                                ),
+                        )
+                        .child(muted(path).font_family(mono.clone()))
+                }));
+            let warning = if single {
+                "Quitting will immediately kill this script and its child processes."
+            } else {
+                "Quitting will immediately kill these scripts and their child processes."
+            };
+            let dismiss = launcher.clone();
+            let close = launcher.clone();
+            let confirm = launcher.clone();
+            let footer = row()
+                .px_5()
+                .justify_end()
+                .child(
+                    Button::new("cancel-quit")
+                        .track_focus(&cancel)
+                        .label("Cancel")
+                        .on_click(move |_, window, cx| {
+                            dismiss.update(cx, |app, cx| app.dismiss_quit_dialog(window, cx))
+                        }),
+                )
+                .child(
+                    Button::new("kill-and-quit")
+                        .danger()
+                        .label(if !shells.is_empty() {
+                            "Close All & Quit"
+                        } else if dirty && keys.is_empty() {
+                            "Discard & Quit"
+                        } else if dirty {
+                            "Discard, Kill & Quit"
+                        } else if single {
+                            "Kill Script & Quit"
+                        } else {
+                            "Kill All & Quit"
+                        })
+                        .on_click(move |_, window, cx| {
+                            confirm.update(cx, |app, cx| app.kill_and_quit(window, cx))
+                        }),
+                );
+            dialog
+                .centered()
+                .w(px(500.))
+                .p_0()
+                .pb(px(18.))
+                .gap(px(18.))
+                .rounded_lg()
+                .bg(rgb(PANEL))
+                .border_color(rgb(EDGE))
+                .text_color(rgb(WHITE))
+                .text_size(px(13.))
+                .close_button(false)
+                .overlay_closable(false)
+                .on_close(move |_, _, cx| close.update(cx, |app, _| app.quit_dialog = None))
+                .title(
+                    bar()
+                        .h(px(52.))
+                        .px_5()
+                        .bg(rgb(HEADER))
+                        .rounded_t_lg()
+                        .child(icon("triangle-alert", DIRTY).size(px(19.)))
+                        .child(
+                            text("Quit Multi-Launcher?")
+                                .text_size(px(17.))
+                                .font_weight(FontWeight::SEMIBOLD),
+                        ),
+                )
+                .child(
+                    col()
+                        .px_5()
+                        .pt_2()
+                        .gap_3()
+                        .flex_shrink_0()
+                        .when(dirty, |s| {
+                            s.child(div().text_color(rgb(DIRTY)).child(format!(
+                                "Unsaved edits will be discarded ({} {})",
+                                unsaved.len(),
+                                if unsaved.len() == 1 { "file" } else { "files" }
+                            )))
+                            .child(
+                                col()
+                                    .id("unsaved-files")
+                                    .max_h(px(94.))
+                                    .overflow_y_scroll()
+                                    .children(unsaved.into_iter().map(|name| div().child(name))),
+                            )
+                        })
+                        .when(!shells.is_empty(), |el| {
+                            el.child(div().text_color(rgb(DIRTY)).child(shells))
+                        })
+                        .when(!keys.is_empty(), |s| {
+                            s.child(text(count).font_weight(FontWeight::MEDIUM))
+                                .child(list)
+                                .child(div().text_color(rgb(DIRTY)).child(warning))
+                        }),
+                )
+                .footer(footer)
+        });
+        initial_focus.focus(window, cx);
+        id
+    }
+}

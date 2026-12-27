@@ -1,0 +1,2 @@
+// GPUI loads icon resource 1 when registering the window class.
+1 ICON "Multi-Launcher.ico"

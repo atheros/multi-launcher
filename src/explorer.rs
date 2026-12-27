@@ -1,0 +1,687 @@
+pub mod merge;
+use super::*;
+use anyhow::{Result, ensure};
+use gpui_component::{
+    diff::{DiffFile, DiffMode, DiffState},
+    input::EditorState,
+};
+use merge::{Page, Review};
+use std::{
+    fs,
+    io::{Read, Write},
+    path::Path,
+};
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    #[default]
+    Scripts,
+    Files,
+    Changes,
+    Terminals,
+}
+
+pub struct Document {
+    pub editor: Entity<EditorState>,
+    repo: PathBuf,
+    original: String,
+    saved: gpui_component::input::Rope,
+    job: Option<Task<()>>,
+    pub saving: bool,
+    pub error: Option<String>,
+    pub review: Option<Review>,
+    pub manual_only: bool,
+    pub editing: bool,
+    pub dirty: bool,
+}
+
+impl Document {
+    pub fn cancel_pending_save(&mut self) {
+        self.job = None;
+        self.saving = false;
+    }
+}
+
+pub struct Explorer {
+    pub mode: Mode,
+    project_modes: HashMap<PathBuf, Mode>,
+    pub tree: Entity<TreeState>,
+    pub files_task: Option<Task<()>>,
+    pub files_error: Option<String>,
+    pub file: Option<String>,
+    pub documents: HashMap<PathBuf, Document>,
+    file_task: Option<Task<()>>,
+    loaded: Option<String>,
+    pub file_error: Option<String>,
+    pub change: Option<git::Change>,
+    pub diff: Option<Entity<DiffState>>,
+    pub diff_error: Option<String>,
+    pub split: bool,
+    patch: String,
+    diff_task: Option<Task<()>>,
+}
+
+impl Explorer {
+    pub fn new(cx: &mut Context<Launcher>) -> Self {
+        let tree = cx.new(|cx| TreeState::new(cx));
+        cx.observe(&tree, |app, tree, cx| {
+            let Some(entry) = tree.read(cx).selected_entry() else {
+                return;
+            };
+            let name = entry.item().id.to_string();
+            if !entry.is_folder() && app.explorer.file.as_ref() != Some(&name) {
+                app.load_file(name, cx);
+            }
+        })
+        .detach();
+        Self {
+            mode: Mode::Scripts,
+            project_modes: HashMap::new(),
+            tree,
+            files_task: None,
+            files_error: None,
+            file: None,
+            documents: HashMap::new(),
+            file_task: None,
+            loaded: None,
+            file_error: None,
+            change: None,
+            diff: None,
+            diff_error: None,
+            split: false,
+            patch: String::new(),
+            diff_task: None,
+        }
+    }
+
+    pub fn unsaved(&self) -> Vec<String> {
+        self.documents
+            .iter()
+            .filter(|(_, doc)| doc.dirty)
+            .map(|(path, _)| path.display().to_string())
+            .collect()
+    }
+}
+
+// Git paths use '/' on both Windows and Unix. Group consecutive paths by
+// folder and render directories first at each level.
+fn items(paths: &[String], prefix: &str) -> Vec<TreeItem> {
+    let mut folders = Vec::new();
+    let mut files = Vec::new();
+    let mut remaining = paths;
+    while let Some(path) = remaining.first() {
+        let name = &path[prefix.len()..];
+        if let Some((folder, _)) = name.split_once('/') {
+            let sub = format!("{prefix}{folder}/");
+            let n = remaining.partition_point(|p| p.starts_with(&sub));
+            folders.push(
+                TreeItem::new(sub.clone(), folder.to_owned())
+                    .children(items(&remaining[..n], &sub)),
+            );
+            remaining = &remaining[n..];
+        } else {
+            files.push(TreeItem::new(path.clone(), name.to_owned()));
+            remaining = &remaining[1..];
+        }
+    }
+    folders.extend(files);
+    folders
+}
+
+const FILE_LIMIT: u64 = 2 * 1024 * 1024;
+
+fn source(repo: &Path, path: &Path) -> Result<String> {
+    let rel = path.strip_prefix(repo)?;
+    let mut current = repo.to_owned();
+    for component in rel.components() {
+        ensure!(
+            matches!(component, std::path::Component::Normal(_)),
+            "Invalid file path"
+        );
+        current.push(component);
+        ensure!(
+            !current.symlink_metadata()?.is_symlink(),
+            "Symbolic links cannot be previewed"
+        );
+    }
+    ensure!(
+        current.canonicalize()?.starts_with(repo.canonicalize()?),
+        "Outside the repository"
+    );
+    ensure!(current.is_file(), "Only regular files can be opened");
+    let mut bytes = vec![];
+    fs::File::open(current)?
+        .take(FILE_LIMIT + 1)
+        .read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() as u64 <= FILE_LIMIT,
+        "File exceeds the 2 MiB preview limit"
+    );
+    ensure!(!bytes.contains(&0), "Binary file");
+    Ok(String::from_utf8(bytes)?)
+}
+
+struct Prepared {
+    text: String,
+    temp: Option<tempfile::NamedTempFile>,
+}
+
+impl Prepared {
+    fn commit(self, repo: &Path, path: &Path, original: &str) -> Result<String> {
+        // Recheck immediately before replacement, including after a slow write.
+        ensure!(
+            source(repo, path)? == original,
+            "File changed again · Save to review"
+        );
+        if let Some(temp) = self.temp {
+            temp.persist(path)?;
+        }
+        Ok(self.text)
+    }
+}
+
+enum Preflight {
+    Ready(Prepared),
+    Changed(Box<merge::Comparison>),
+}
+
+fn preflight(repo: &Path, path: &Path, original: &str, value: &str) -> Result<Preflight> {
+    let disk = source(repo, path)?;
+    if disk != original {
+        let name = path.file_name().unwrap().to_string_lossy();
+        return Ok(Preflight::Changed(Box::new(merge::review(
+            &name, original, value, disk,
+        )?)));
+    }
+    Ok(Preflight::Ready(prepare_save(path, original, value)?))
+}
+
+fn prepare_save(path: &Path, original: &str, value: &str) -> Result<Prepared> {
+    let permissions = path.symlink_metadata()?.permissions();
+    ensure!(!permissions.readonly(), "File is read-only");
+    let mut text = value.to_owned();
+    if original.contains("\r\n") {
+        ensure!(
+            !original.replace("\r\n", "").contains('\n'),
+            "Mixed line endings · Use an external editor"
+        );
+        text = text.replace("\r\n", "\n").replace('\n', "\r\n");
+    }
+    ensure!(
+        text.len() as u64 <= FILE_LIMIT,
+        "File exceeds the 2 MiB edit limit"
+    );
+    if text == original {
+        return Ok(Prepared { text, temp: None });
+    }
+    let mut temp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
+    temp.write_all(text.as_bytes())?;
+    temp.as_file().set_permissions(permissions)?;
+    Ok(Prepared {
+        text,
+        temp: Some(temp),
+    })
+}
+
+impl Launcher {
+    pub fn change_project(&mut self, path: Option<PathBuf>, cx: &mut Context<Self>) {
+        let previous_repo = self.repo().cloned();
+        // Packages in one repository share the file tree and diff, but not the active tab.
+        let ex = &mut self.explorer;
+        if let Some(previous) = self.selected.take() {
+            ex.project_modes.insert(previous, ex.mode);
+        }
+        ex.mode = path
+            .as_ref()
+            .and_then(|path| ex.project_modes.remove(path))
+            .unwrap_or_default();
+        self.selected = path;
+        if previous_repo.as_ref() != self.repo() || self.selected.is_none() {
+            self.reset_repository_view(cx);
+        }
+        if self.explorer.mode == Mode::Files {
+            self.ensure_files(cx);
+        }
+    }
+
+    fn reset_repository_view(&mut self, cx: &mut Context<Self>) {
+        let ex = &mut self.explorer;
+        ex.tree
+            .update(cx, |tree, cx| tree.set_items(Vec::new(), cx));
+        ex.files_task = None;
+        ex.files_error = None;
+        ex.file_task = None;
+        ex.file = None;
+        ex.loaded = None;
+        ex.file_error = None;
+        ex.documents.retain(|_, d| d.dirty);
+        ex.change = None;
+        ex.diff = None;
+        ex.diff_task = None;
+        ex.diff_error = None;
+        ex.patch.clear();
+    }
+
+    pub fn switch_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
+        self.script_view();
+        self.explorer.mode = mode;
+        self.panels.hide_tools = false;
+        match mode {
+            Mode::Files => self.ensure_files(cx),
+            Mode::Changes => {
+                self.refresh_git(Duration::ZERO, cx);
+                if self.detail_task.is_none() {
+                    self.sync_change(cx);
+                }
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    fn ensure_files(&mut self, cx: &mut Context<Self>) {
+        if self.explorer.files_task.is_none() && self.explorer.tree.read(cx).entry(0).is_none() {
+            self.refresh_files(cx);
+        }
+    }
+
+    pub fn reload_files(&mut self, cx: &mut Context<Self>) {
+        self.refresh_files(cx);
+        if let Some(name) = self.explorer.file.clone() {
+            self.load_file(name, cx);
+        }
+    }
+
+    fn refresh_files(&mut self, cx: &mut Context<Self>) {
+        let Some(repo) = self.repo().cloned() else {
+            return;
+        };
+        self.explorer.files_error = None;
+        self.explorer.files_task = Some(cx.spawn(async move |this, cx| {
+            let files = cx.background_spawn(async move { git::files(&repo) }).await;
+            let _ = this.update(cx, |app, cx| {
+                let ex = &mut app.explorer;
+                ex.files_task = None;
+                match files {
+                    Ok(paths) => {
+                        ex.tree
+                            .update(cx, |tree, cx| tree.set_items(items(&paths, ""), cx));
+                        app.reveal_file(cx);
+                    }
+                    Err(e) => ex.files_error = Some(e.to_string()),
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    pub fn reveal_file(&self, cx: &mut Context<Self>) {
+        if let Some(path) = &self.explorer.file {
+            let id: SharedString = path.clone().into();
+            self.explorer.tree.update(cx, |t, cx| {
+                t.reveal_item(&id, ScrollStrategy::Center, cx);
+                t.set_selected_index(t.index_of(&id), cx);
+            });
+        }
+    }
+
+    pub fn load_file(&mut self, name: String, cx: &mut Context<Self>) {
+        let Some(repo) = self.repo().cloned() else {
+            return;
+        };
+        let path = repo.join(&name);
+        let ex = &mut self.explorer;
+        ex.file = Some(name);
+        ex.loaded = None;
+        ex.file_error = None;
+        ex.file_task = None;
+        ex.documents.retain(|_, doc| doc.dirty);
+        if !ex.documents.contains_key(&path) {
+            ex.file_task = Some(cx.spawn(async move |this, cx| {
+                let result = cx
+                    .background_spawn(async move { source(&repo, &path) })
+                    .await;
+                let _ = this.update(cx, |app, cx| {
+                    let ex = &mut app.explorer;
+                    ex.file_task = None;
+                    match result {
+                        Ok(text) => ex.loaded = Some(text),
+                        Err(e) => ex.file_error = Some(e.to_string()),
+                    }
+                    cx.notify();
+                });
+            }));
+        }
+        cx.notify();
+    }
+
+    pub fn prepare_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(original) = self.explorer.loaded.take() else {
+            return;
+        };
+        let Some(path) = self.file_path() else { return };
+        let language = path
+            .extension()
+            .or_else(|| path.file_name())
+            .and_then(|v| v.to_str())
+            .unwrap_or("text")
+            .to_owned();
+        let editor = cx.new(|cx| {
+            EditorState::new(window, cx)
+                .language(language)
+                .line_number(true)
+                .indent_guides(true)
+                .folding(true)
+                .soft_wrap(false)
+                .default_value(original.replace("\r\n", "\n"))
+        });
+        let key = path.clone();
+        cx.subscribe(&editor, move |app, editor, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change)
+                && let Some(doc) = app.explorer.documents.get_mut(&key)
+                && doc.editing
+                && doc.editor == editor
+            {
+                // Dropping the previous job cancels its timer or pending delivery.
+                // Workers can only produce a temporary file, never install it.
+                doc.cancel_pending_save();
+                doc.dirty = editor.read(cx).text() != &doc.saved;
+                doc.error = None;
+                // An older proposal must never replace a newer draft.
+                doc.review = None;
+                if doc.dirty && !doc.manual_only && !app.workspace.disable_autosave {
+                    app.queue_save(key.clone(), false, cx);
+                }
+                cx.notify();
+            }
+        })
+        .detach();
+        self.explorer.documents.insert(
+            path,
+            Document {
+                repo: self.repo().unwrap().clone(),
+                saved: editor.read(cx).text().clone(),
+                job: None,
+                saving: false,
+                error: None,
+                review: None,
+                manual_only: false,
+                original,
+                editor,
+                dirty: false,
+                editing: false,
+            },
+        );
+    }
+
+    pub fn file_path(&self) -> Option<PathBuf> {
+        Some(self.repo()?.join(self.explorer.file.as_ref()?))
+    }
+
+    pub fn save_document(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.file_path() else { return };
+        if self.explorer.mode != Mode::Files
+            || self
+                .repo()
+                .and_then(|r| self.repositories.get(r))
+                .is_some_and(|s| s.show)
+        {
+            return;
+        }
+        let Some(doc) = self.explorer.documents.get_mut(&path) else {
+            return;
+        };
+        if !doc.editing {
+            return;
+        }
+        if let Some(review) = &mut doc.review {
+            if review.page == Page::Editor {
+                review.page = Page::External;
+            }
+            cx.notify();
+            return;
+        }
+        self.queue_save(path, true, cx);
+    }
+
+    fn queue_save(&mut self, path: PathBuf, manual: bool, cx: &mut Context<Self>) {
+        let doc = self.explorer.documents.get_mut(&path).unwrap();
+        doc.error = None;
+        doc.saving = manual;
+        doc.job = Some(cx.spawn(async move |this, cx| {
+            if !manual {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+            }
+            let Ok(Some((repo, base, draft))) = this.update(cx, |app, cx| {
+                let doc = app.explorer.documents.get_mut(&path)?;
+                if (!manual && (app.workspace.disable_autosave || doc.manual_only || !doc.dirty))
+                    || app.quitting
+                    || app.quit_dialog.is_some()
+                    || doc.editor.read(cx).is_composing()
+                {
+                    doc.saving = false;
+                    cx.notify();
+                    return None;
+                }
+                doc.saving = true;
+                cx.notify();
+                Some((
+                    doc.repo.clone(),
+                    doc.original.clone(),
+                    doc.editor.read(cx).value(),
+                ))
+            }) else {
+                return;
+            };
+            let target = path.clone();
+            let result = cx
+                .background_spawn(async move { preflight(&repo, &target, &base, &draft) })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                let Some(doc) = app.explorer.documents.get_mut(&path) else {
+                    return;
+                };
+                doc.cancel_pending_save();
+                cx.notify();
+                if app.quitting
+                    || app.quit_dialog.is_some()
+                    || (!manual && app.workspace.disable_autosave)
+                {
+                    return;
+                }
+                let saved = match result {
+                    Ok(Preflight::Changed(comparison)) => {
+                        doc.manual_only = true;
+                        doc.review = Some(Review::new(*comparison, manual, cx));
+                        return;
+                    }
+                    Ok(Preflight::Ready(prepared)) => {
+                        prepared.commit(&doc.repo, &path, &doc.original)
+                    }
+                    Err(e) => Err(e),
+                };
+                match saved {
+                    Ok(text) => {
+                        doc.original = text;
+                        doc.saved = doc.editor.read(cx).text().clone();
+                        doc.dirty = false;
+                        doc.manual_only = false;
+                        let repo = doc.repo.clone();
+                        if app.repo() == Some(&repo) {
+                            if path.file_name().is_some_and(|n| n == "package.json")
+                                && path.parent() == app.selected.as_deref()
+                            {
+                                app.select(app.selected.clone().unwrap(), cx);
+                            } else {
+                                app.refresh_git(Duration::ZERO, cx);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        doc.manual_only = true;
+                        doc.error = Some(e.to_string());
+                    }
+                }
+            });
+        }));
+        cx.notify();
+    }
+
+    pub fn review_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        let Some(path) = self.file_path() else { return };
+        if let Some(review) = self
+            .explorer
+            .documents
+            .get_mut(&path)
+            .and_then(|d| d.review.as_mut())
+        {
+            review.page = page;
+            cx.notify();
+        }
+    }
+
+    pub fn apply_merge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.file_path() else { return };
+        let Some(doc) = self.explorer.documents.get_mut(&path) else {
+            return;
+        };
+        let Some(review) = &doc.review else { return };
+        let Some(text) = review.result(cx) else {
+            return;
+        };
+        // Apply only to the editor. The next explicit save checks this snapshot again.
+        doc.original = doc.review.take().unwrap().disk;
+        doc.saved = gpui_component::input::Rope::from(doc.original.replace("\r\n", "\n").as_str());
+        doc.manual_only = true;
+        doc.editor.update(cx, |editor, cx| {
+            editor.replace_all(text, window, cx);
+            editor.focus_handle(cx).focus(window, cx);
+        });
+        doc.dirty = doc.editor.read(cx).text() != &doc.saved;
+        cx.notify();
+    }
+
+    pub fn sync_change(&mut self, cx: &mut Context<Self>) {
+        if self.explorer.mode != Mode::Changes {
+            return;
+        }
+        let changes = self
+            .repo()
+            .and_then(|r| self.repositories.get(r))
+            .and_then(|r| r.summary.as_ref())
+            .map(|s| s.changes.as_slice())
+            .unwrap_or_default();
+        let selected = changes
+            .iter()
+            .find(|c| Some(*c) == self.explorer.change.as_ref())
+            .or_else(|| {
+                changes.iter().find(|c| {
+                    self.explorer
+                        .change
+                        .as_ref()
+                        .is_some_and(|old| old.path == c.path)
+                })
+            })
+            .or(changes.first())
+            .cloned();
+        if let Some(change) = selected {
+            self.load_change(change, cx);
+        } else {
+            let ex = &mut self.explorer;
+            ex.change = None;
+            ex.diff = None;
+            ex.diff_task = None;
+            ex.patch.clear();
+            ex.diff_error = None;
+        }
+    }
+
+    pub fn load_change(&mut self, change: git::Change, cx: &mut Context<Self>) {
+        let Some(repo) = self.repo().cloned() else {
+            return;
+        };
+        let ex = &mut self.explorer;
+        if ex.change.as_ref() != Some(&change) {
+            ex.diff = None;
+            ex.patch.clear();
+            ex.diff_error = None;
+        }
+        ex.change = Some(change.clone());
+        ex.diff_task = Some(cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let patch = git::patch(&repo, &change)?;
+                    let files =
+                        DiffFile::parse(&patch).map_err(|e| anyhow::anyhow!("{}", e.message()))?;
+                    ensure!(!files.is_empty(), "No patch available");
+                    Ok::<_, anyhow::Error>((patch, files))
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                let ex = &mut app.explorer;
+                ex.diff_task = None;
+                match result {
+                    Ok((patch, files)) => {
+                        ex.diff_error = None;
+                        if ex.diff.is_none() || patch != ex.patch {
+                            ex.patch = patch;
+                            let mode = if ex.split {
+                                DiffMode::Split
+                            } else {
+                                DiffMode::Unified
+                            };
+                            ex.diff = Some(cx.new(|cx| DiffState::new(files, cx).with_mode(mode)));
+                        }
+                    }
+                    Err(e) => {
+                        ex.diff = None;
+                        ex.diff_error = Some(e.to_string());
+                    }
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fs, prepare_save, source};
+
+    #[test]
+    fn guarded_save_preserves_crlf_and_external_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("demo.ts");
+        fs::write(&file, "first\r\n").unwrap();
+        let before = source(dir.path(), &file).unwrap();
+        let after = prepare_save(&file, &before, "edited\n")
+            .unwrap()
+            .commit(dir.path(), &file, &before)
+            .unwrap();
+        assert_eq!(after, "edited\r\n");
+        assert_eq!(fs::read_to_string(&file).unwrap(), after);
+        fs::write(&file, "external").unwrap();
+        assert!(
+            prepare_save(&file, &after, "overwrite")
+                .unwrap()
+                .commit(dir.path(), &file, &after)
+                .is_err()
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), "external");
+        fs::write(&file, b"a\0b").unwrap();
+        assert!(source(dir.path(), &file).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn file_preview_rejects_linked_directories() {
+        let dir = tempfile::tempdir().unwrap();
+        let sub = dir.path().join("sub");
+        fs::create_dir(&sub).unwrap();
+        fs::write(sub.join("code"), "test").unwrap();
+        std::os::unix::fs::symlink(&sub, dir.path().join("link")).unwrap();
+        assert!(source(dir.path(), &dir.path().join("link/code")).is_err());
+    }
+}

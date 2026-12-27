@@ -1,0 +1,12 @@
+/target/
+/TMP/
+node_modules/
+.multi-launcher.local.json
+.env
+.env.*
+!.env.example
+*.log
+.idea/
+.DS_Store
+Thumbs.db
+tmp/

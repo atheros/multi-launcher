@@ -1,0 +1,60 @@
+# Multi-Launcher
+
+Run npm scripts across Git repositories, open project terminals, edit files and review changes in one native desktop app. Switch projects while scripts keep running.
+
+The perfect companion for local, multi-project, agentic development workflow. 
+
+
+## Run from source
+
+Install Git, Node.js with npm, [rustup](https://rustup.rs/) and the platform build tools for GPUI. On Windows, install the MSVC C++ build tools and Windows SDK. Rustup selects the [pinned Rust toolchain](rust-toolchain.toml). The npm scripts call Cargo directly, so you can skip `npm install`.
+
+```sh
+git clone git@github.com:atheros/multi-launcher.git
+cd multi-launcher
+npm run dev
+```
+
+- `npm run check` runs the Rust tests, including Git operations in disposable local repositories.
+- `npm run build` creates the release executable in `target/release/`. On macOS it also creates `Multi-Launcher.app`.
+
+## Get started
+
+1. Choose **File → Add Project Folder** and select a folder containing Git repositories. Multi-Launcher finds repositories and nested packages. Use **Rescan Projects** after adding a repository or package.
+2. Open **All**, find a project with **Ctrl+P** and star it to keep it in **Favorites**. On macOS use Command in place of Ctrl. **Help → Keyboard Shortcuts** lists the platform bindings.
+3. Select a script to inspect its command. Double-click it or press **Ctrl+Enter** to run it in its package directory. Only run scripts from projects you trust.
+4. Use **Run → Running Scripts** to jump to a terminal. **Stop** sends Ctrl+C. **Restart** terminates the managed process tree before relaunching the script.
+
+On first launch the app looks for a Git repository enclosing the working directory. If there is none, add a folder from the File menu. Settings, folders, favorites and terminal approvals are stored in `multi-launcher/workspace.json` in your OS configuration directory. To try a folder without saving workspace changes, run `npm run dev -- "/path/to/projects"`.
+
+## Files and Git
+
+**Files** lists tracked and non-ignored untracked files across the repository. Select a UTF-8 file up to 2 MiB and choose **Edit**. Autosave runs after one idle second unless disabled in Settings. If another tool changes the file, autosave pauses. Use **Review** to compare versions, **Merge** to resolve conflicts, then **Apply** and **Save**.
+
+**Changes** shows unified or side-by-side diffs. Checking a file or group stages it immediately. A dash means some changes are staged. **Commit** records all staged changes in the repository, including changes in sibling packages. **Commit and push** sends all outgoing commits on the branch. If the push fails, the commit stays local.
+
+Configure an upstream branch and noninteractive Git authentication before using **Pull** or **Push**. Pull only fast-forwards. Use **Fetch** to update the ahead and behind counts.
+
+## Terminals
+
+Choose **View → Terminals** to open a shell in the selected project. Use **+** for another shell or the adjacent menu to choose a shell, add a profile or connect over SSH. Split the view to see two sessions side by side or stacked. **Stop All Scripts** leaves interactive shells running.
+
+To share profiles, save `.multi-launcher.json` in the project directory and choose **Reload profiles**. Profiles apply only to that directory. A profile file also makes a folder inside a repository discoverable without a `package.json`.
+
+```json
+{
+  "version": 1,
+  "terminals": [
+    { "id": "local", "name": "Shell", "type": "local", "shell": "default" },
+    { "id": "remote", "name": "Remote", "type": "ssh", "host": "example.org", "tmux": true }
+  ]
+}
+```
+
+Replace `example.org` with your SSH host or alias. For persistent sessions, install tmux on the target system. See the [profile schema](multi-launcher.schema.json) for WSL, custom commands and other options.
+
+For personal overrides, add `.multi-launcher.local.json` to the project's `.gitignore` before creating it. Local fields override shared fields with the same profile ID. Keep secrets out of both files and command arguments. Use your OpenSSH configuration for authentication. Review the command and directory before approving a profile.
+
+## License
+
+[MIT](LICENSE). See [asset credits](provenance.md) for the application icon and third-party notices.
