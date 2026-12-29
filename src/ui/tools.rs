@@ -726,6 +726,32 @@ impl Launcher {
                         header.child(muted(format!("{} × {} px", size.width.0, size.height.0)));
                     col().flex_1().child(image_view::ImageView(data.clone()))
                 }
+                Some(Preview::Binary(status)) => {
+                    let reveal = path.clone();
+                    col()
+                        .size_full()
+                        .justify_center()
+                        .items_center()
+                        .gap_3()
+                        .p_3()
+                        .child(text(tr("Binary file")))
+                        .when_some(status.message(), |el, msg| el.child(muted(msg)))
+                        .child(
+                            Button::new("open-binary")
+                                .primary()
+                                .label(tr("Open with default app"))
+                                .disabled(!status.can_open() || ex.file_task.is_some())
+                                .on_click(cx.listener(move |app, _, _, cx| {
+                                    app.open_binary(path.clone(), cx)
+                                })),
+                        )
+                        .child(
+                            Button::new("reveal-binary")
+                                .ghost()
+                                .label(tr(menus::OPEN_FOLDER))
+                                .on_click(move |_, _, cx| cx.reveal_path(&reveal)),
+                        )
+                }
                 Some(Preview::Error(error)) => empty(error.clone()),
                 _ => empty(tr("Loading file…")),
             };

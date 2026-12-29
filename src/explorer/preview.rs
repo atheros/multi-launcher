@@ -1,4 +1,4 @@
-use super::{checked_file, read_text, tr};
+use super::{association, checked_file, read_text, tr};
 use anyhow::{Result, ensure};
 use gpui::RenderImage;
 use image::{
@@ -14,6 +14,7 @@ use std::{
 pub enum Preview {
     Text(String),
     Image(Arc<RenderImage>),
+    Binary(association::Status),
     Error(String),
 }
 
@@ -31,7 +32,10 @@ const TOO_LARGE: &str = "Image exceeds the preview limit";
 pub(super) fn load(repo: &Path, path: &Path) -> Result<Preview> {
     let file = checked_file(repo, path)?;
     let Some(format) = image_format(path) else {
-        return read_text(file).map(Preview::Text);
+        return Ok(match read_text(file)? {
+            Some(text) => Preview::Text(text),
+            None => Preview::Binary(association::check(path)),
+        });
     };
     let mut bytes = vec![];
     file.take(MAX_FILE + 1).read_to_end(&mut bytes)?;
@@ -106,6 +110,34 @@ fn animation<'a>(
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn binary_previews_are_distinct_from_text_and_path_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("sample.bin");
+        assert!(load(dir.path(), &file).is_err());
+        for bytes in [&b"\x00hello"[..], b"bad\xff", b"%PDF-1.4"] {
+            fs::write(&file, bytes).unwrap();
+            assert!(matches!(
+                load(dir.path(), &file).unwrap(),
+                Preview::Binary(_)
+            ));
+        }
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_len(super::super::FILE_LIMIT + 2)
+            .unwrap();
+        assert!(matches!(
+            load(dir.path(), &file).unwrap(),
+            Preview::Binary(_)
+        ));
+        fs::write(&file, "Hello").unwrap();
+        assert!(matches!(load(dir.path(), &file).unwrap(), Preview::Text(_)));
+        fs::write(&file, vec![b'a'; super::super::FILE_LIMIT as usize + 1]).unwrap();
+        assert!(load(dir.path(), &file).is_err());
+    }
 
     #[test]
     fn supported_images_decode_and_keep_dimensions_and_colors() {

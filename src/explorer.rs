@@ -1,3 +1,4 @@
+pub mod association;
 pub mod merge;
 pub mod preview;
 use super::*;
@@ -51,7 +52,7 @@ pub struct Explorer {
     pub files_error: Option<String>,
     pub file: Option<String>,
     pub documents: HashMap<PathBuf, Document>,
-    file_task: Option<Task<()>>,
+    pub file_task: Option<Task<()>>,
     pub preview: Option<Preview>,
     pub change: Option<git::Change>,
     pub diff: Option<Entity<DiffState>>,
@@ -152,18 +153,30 @@ fn checked_file(repo: &Path, path: &Path) -> Result<fs::File> {
 }
 
 fn source(repo: &Path, path: &Path) -> Result<String> {
-    read_text(checked_file(repo, path)?)
+    read_text(checked_file(repo, path)?)?.ok_or_else(|| anyhow::anyhow!(tr("Binary file")))
 }
 
-fn read_text(file: fs::File) -> Result<String> {
+fn read_text(file: fs::File) -> Result<Option<String>> {
     let mut bytes = vec![];
     file.take(FILE_LIMIT + 1).read_to_end(&mut bytes)?;
+    if bytes.contains(&0) || bytes.starts_with(b"%PDF-") {
+        return Ok(None);
+    }
+    let text = match String::from_utf8(bytes) {
+        Ok(text) => text,
+        // The size limit can cut off a valid multibyte character.
+        Err(e)
+            if e.as_bytes().len() as u64 > FILE_LIMIT && e.utf8_error().error_len().is_none() =>
+        {
+            anyhow::bail!(tr("File exceeds the 2 MiB preview limit"));
+        }
+        Err(_) => return Ok(None),
+    };
     ensure!(
-        bytes.len() as u64 <= FILE_LIMIT,
+        text.len() as u64 <= FILE_LIMIT,
         tr("File exceeds the 2 MiB preview limit")
     );
-    ensure!(!bytes.contains(&0), tr("Binary file"));
-    Ok(String::from_utf8(bytes)?)
+    Ok(Some(text))
 }
 
 struct Prepared {
@@ -354,6 +367,35 @@ impl Launcher {
             }));
         }
         cx.notify();
+    }
+
+    pub fn open_binary(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let Some(repo) = self.repo().cloned() else {
+            return;
+        };
+        if self.file_path().as_ref() != Some(&path)
+            || !matches!(self.explorer.preview, Some(Preview::Binary(status)) if status.can_open())
+        {
+            return;
+        }
+        self.explorer.file_task = Some(cx.spawn(async move |this, cx| {
+            let target = path.clone();
+            let result = cx
+                .background_spawn(async move {
+                    checked_file(&repo, &target)?;
+                    Ok::<_, anyhow::Error>(association::check(&target))
+                })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                app.explorer.file_task = None;
+                match result {
+                    Ok(status) if status.can_open() => cx.open_with_system(&path),
+                    Ok(status) => app.explorer.preview = Some(Preview::Binary(status)),
+                    Err(error) => app.explorer.preview = Some(Preview::Error(error.to_string())),
+                }
+                cx.notify();
+            });
+        }));
     }
 
     pub fn prepare_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
