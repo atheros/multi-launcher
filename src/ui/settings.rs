@@ -1,0 +1,213 @@
+use super::*;
+use gpui_component::{
+    ActiveTheme,
+    dialog::DialogFooter,
+    input::NumberInput,
+    setting::{SettingField, SettingGroup, SettingItem, SettingPage, Settings, SettingsState},
+};
+use gpui_kit_assets::IconName as KitIcon;
+
+fn toggle(value: &Entity<bool>) -> SettingField<bool> {
+    let read = value.clone();
+    let write = value.clone();
+    SettingField::switch(
+        move |cx| *read.read(cx),
+        move |checked, cx| {
+            write.update(cx, |value, cx| {
+                *value = checked;
+                cx.notify();
+            })
+        },
+    )
+}
+
+fn font_size(size: &Entity<InputState>, cx: &App) -> Option<u8> {
+    size.read(cx)
+        .value()
+        .parse()
+        .ok()
+        .filter(|v| (9..=32).contains(v))
+}
+
+fn page(title: &'static str, icon: KitIcon, group: SettingGroup) -> SettingPage {
+    SettingPage::new(title)
+        .icon(icon)
+        .header_style(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .border_color(rgb(EDGE))
+                .style(),
+        )
+        .group(group)
+}
+
+fn appearance_page(
+    language: Entity<SharedString>,
+    start_all: &Entity<bool>,
+    size: Entity<InputState>,
+) -> SettingPage {
+    let selected = language.clone();
+    let languages = SettingField::scrollable_dropdown(
+        i18n::LANGUAGES
+            .iter()
+            .map(|&(code, name)| (code.into(), name.into()))
+            .collect(),
+        move |cx| selected.read(cx).clone(),
+        move |code, cx| {
+            language.update(cx, |value, cx| {
+                *value = code;
+                cx.notify();
+            })
+        },
+    )
+    .w(px(144.));
+    let input = size.clone();
+    let title = tr("Terminal font size (9–32 px)");
+    let number = SettingField::render(move |_, _, _| {
+        NumberInput::new(&input)
+            .accessibility_label(title)
+            .w(px(144.))
+    });
+    page(
+        tr("Appearance"),
+        KitIcon::Palette,
+        SettingGroup::new()
+            .item(SettingItem::new(tr("Language"), languages))
+            .item(SettingItem::new(
+                tr("Show All projects on startup"),
+                toggle(start_all),
+            ))
+            .item(SettingItem::new(title, number).id("font-size"))
+            .item(SettingItem::render(move |_, _, cx| {
+                let size = font_size(&size, cx);
+                row()
+                    .h(px(58.))
+                    .px_3()
+                    .bg(rgb(INK))
+                    .border_1()
+                    .border_color(rgb(EDGE))
+                    .rounded_md()
+                    .when_some(size, |this, size| {
+                        this.font_family(cx.theme().mono_font_family.clone())
+                            .text_size(px(size as f32))
+                            .child(text("❯").text_color(rgb(RUN)))
+                            .child("npm run dev")
+                    })
+                    .when(size.is_none(), |this| {
+                        this.child(muted(tr("Enter a size from 9 to 32.")).text_color(rgb(DIRTY)))
+                    })
+            })),
+    )
+}
+
+fn editor_page(autosave: &Entity<bool>, editor: Entity<InputState>) -> SettingPage {
+    let title = tr("External editor");
+    let path = SettingField::render(move |_, _, _| Input::new(&editor).aria_label(title));
+    page(
+        tr("Editor"),
+        KitIcon::FileCode,
+        SettingGroup::new()
+            .item(
+                SettingItem::new(tr("Autosave"), toggle(autosave))
+                    .description(tr("Autosave after 1 second of inactivity")),
+            )
+            .item(
+                SettingItem::new(title, path)
+                    .description(tr("Editor executable or full path"))
+                    .layout(Axis::Vertical),
+            ),
+    )
+}
+
+impl Launcher {
+    pub fn settings(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let state = cx.new(|cx| SettingsState::new(window, cx));
+        let language = cx.new(|_| {
+            SharedString::from(i18n::LANGUAGES[i18n::language(&self.workspace.language)].0)
+        });
+        let start_all = cx.new(|_| self.workspace.start_all);
+        let autosave = cx.new(|_| !self.workspace.disable_autosave);
+        let editor = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("code")
+                .default_value(self.workspace.editor.clone())
+        });
+        let size = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(self.workspace.font_size.unwrap_or(14).to_string())
+                .min(9.)
+                .max(32.)
+                .step(1.)
+        });
+        let appearance = appearance_page(language.clone(), &start_all, size.clone());
+        let editing = editor_page(&autosave, editor.clone());
+        let owner = cx.weak_entity();
+        let navigation = state.clone();
+        let save = move |_: &ClickEvent, win: &mut Window, cx: &mut App| {
+            let Some(font) = font_size(&size, cx) else {
+                navigation.update(cx, |state, cx| state.reveal_item("font-size", cx));
+                return false;
+            };
+            let _ = owner.update(cx, |app, cx| {
+                app.workspace.editor = editor.read(cx).value().trim().to_owned();
+                app.workspace.start_all = *start_all.read(cx);
+                app.workspace.disable_autosave = !*autosave.read(cx);
+                app.workspace.font_size = Some(font);
+                app.set_language(&language.read(cx).clone(), win, cx);
+                set_font(font, cx);
+                app.save();
+            });
+            true
+        };
+        window.open_dialog(cx, move |dialog, _, _| {
+            let settings = Settings::new("launcher-settings")
+                .state(&state)
+                .searchable(false)
+                .sidebar_width(px(176.))
+                .sidebar_size_range(px(156.)..px(208.))
+                .sidebar_style(div().bg(rgb(INK)).style())
+                .page(appearance.clone())
+                .page(editing.clone());
+            let confirm = save.clone();
+            dialog
+                .centered()
+                .w(px(752.))
+                .bg(rgb(PANEL))
+                .border_color(rgb(EDGE))
+                .text_color(rgb(WHITE))
+                .rounded_xl()
+                .title(tr("Settings"))
+                .on_ok(save.clone())
+                .child(
+                    div()
+                        .mt_2()
+                        .h(px(302.))
+                        .rounded_lg()
+                        .overflow_hidden()
+                        .border_1()
+                        .border_color(rgb(EDGE))
+                        .child(settings),
+                )
+                .footer(
+                    DialogFooter::new()
+                        .child(
+                            Button::new("cancel")
+                                .ghost()
+                                .label(tr("Cancel"))
+                                .on_click(|_, win, cx| win.close_dialog(cx)),
+                        )
+                        .child(
+                            Button::new("save")
+                                .primary()
+                                .min_w_20()
+                                .label(tr("Save"))
+                                .on_click(move |event, win, cx| {
+                                    if confirm(event, win, cx) {
+                                        win.close_dialog(cx);
+                                    }
+                                }),
+                        ),
+                )
+        });
+    }
+}

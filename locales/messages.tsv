@@ -19,6 +19,10 @@ Open workspace	Otwórz obszar roboczy	Ouvrir l’espace de travail	Відкри�
 No folders added	Nie dodano folderów	Aucun dossier ajouté	Тек ще немає	Sin carpetas	Keine Ordner hinzugefügt	Nessuna cartella aggiunta	尚未添加文件夹	フォルダー未追加	추가한 폴더 없음
 Remove	Usuń	Retirer	Вилучити	Quitar	Entfernen	Rimuovi	移除	削除	제거
 Settings	Ustawienia	Paramètres	Налаштування	Ajustes	Einstellungen	Impostazioni	设置	設定	설정
+Appearance	Wygląd	Apparence	Вигляд	Apariencia	Darstellung	Aspetto	外观	外観	모양
+Editor	Edytor	Éditeur	Редактор	Editor	Editor	Editor	编辑器	エディター	편집기
+External editor	Zewnętrzny edytor	Éditeur externe	Зовнішній редактор	Editor externo	Externer Editor	Editor esterno	外部编辑器	外部エディター	외부 편집기
+Autosave	Autozapis	Enregistrement automatique	Автозбереження	Guardado automático	Automatisch speichern	Salvataggio automatico	自动保存	自動保存	자동 저장
 Editor executable or full path	Polecenie edytora lub pełna ścieżka	Exécutable de l’éditeur ou chemin complet	Програма редактора або повний шлях	Ejecutable del editor o ruta completa	Editorprogramm oder vollständiger Pfad	Eseguibile dell’editor o percorso completo	编辑器程序或完整路径	エディターの実行ファイルまたはフルパス	편집기 실행 파일 또는 전체 경로
 Terminal font size (9–32 px)	Rozmiar czcionki terminala (9–32 px)	Taille du texte du terminal (9–32 px)	Розмір шрифту термінала (9–32 пкс)	Tamaño de letra del terminal (9–32 px)	Terminalschriftgröße (9–32 px)	Dimensione testo terminale (9–32 px)	终端字号 (9–32 px)	ターミナルの文字サイズ (9–32 px)	터미널 글꼴 크기 (9–32 px)
 Autosave after 1 second of inactivity	Zapisuj po sekundzie bezczynności	Enregistrer après une seconde d’inactivité	Зберігати через секунду бездіяльності	Guardar tras un segundo de inactividad	Nach einer Sekunde Inaktivität speichern	Salva dopo un secondo di inattività	空闲 1 秒后自动保存	操作のない状態が1秒続くと自動保存	1초 동안 입력이 없으면 자동 저장

@@ -1,4 +1,5 @@
 mod profile_form;
+mod settings;
 mod setup;
 mod shells;
 mod tools;
@@ -1435,109 +1436,6 @@ impl Launcher {
         }
         cx.notify();
         win.refresh();
-    }
-
-    pub fn settings(&self, window: &mut Window, cx: &mut Context<Self>) {
-        use gpui_component::checkbox::Checkbox;
-        let editor = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("code")
-                .default_value(self.workspace.editor.clone())
-        });
-        let size = cx.new(|cx| {
-            InputState::new(window, cx)
-                .default_value(self.workspace.font_size.unwrap_or(14).to_string())
-        });
-        let all = cx.new(|_| self.workspace.start_all);
-        let language = cx.new(|_| self.workspace.language.clone());
-        let autosave = cx.new(|_| !self.workspace.disable_autosave);
-        let owner = cx.weak_entity();
-        window.open_dialog(cx, move |dialog, _, cx| {
-            let owner = owner.clone();
-            let editor = editor.clone();
-            let size = size.clone();
-            let startup = all.clone();
-            let selected = language.clone();
-            let pending = language.clone();
-            let toggle = all.clone();
-            let autosave_value = autosave.clone();
-            let autosave_toggle = autosave.clone();
-            let valid = size
-                .read(cx)
-                .value()
-                .parse::<u8>()
-                .ok()
-                .filter(|v| (9..=32).contains(v));
-            dialog
-                .centered()
-                .w(px(460.))
-                .bg(rgb(PANEL))
-                .border_color(rgb(EDGE))
-                .text_color(rgb(WHITE))
-                .title(tr("Settings"))
-                .child(language_picker(language.read(cx), move |code, win, cx| {
-                    pending.update(cx, |value, _| *value = code.to_owned());
-                    win.refresh();
-                }))
-                .child(label(tr("Editor executable or full path")))
-                .child(Input::new(&editor))
-                .child(label(tr("Terminal font size (9–32 px)")))
-                .child(Input::new(&size))
-                .child(
-                    Checkbox::new("autosave")
-                        .label(tr("Autosave after 1 second of inactivity"))
-                        .checked(*autosave.read(cx))
-                        .on_click(move |value, win, cx| {
-                            autosave_toggle.update(cx, |v, _| *v = *value);
-                            win.refresh();
-                        }),
-                )
-                .child(
-                    Checkbox::new("all")
-                        .label(tr("Show All projects on startup"))
-                        .checked(*all.read(cx))
-                        .on_click(move |value, win, cx| {
-                            toggle.update(cx, |v, _| *v = *value);
-                            win.refresh();
-                        }),
-                )
-                .footer(
-                    row()
-                        .child(
-                            Button::new("cancel")
-                                .label(tr("Cancel"))
-                                .on_click(|_, win, cx| win.close_dialog(cx)),
-                        )
-                        .child(Button::new("save").primary().label(tr("Save")).on_click(
-                            move |_, win, cx| {
-                                let Some(font) = size
-                                    .read(cx)
-                                    .value()
-                                    .parse::<u8>()
-                                    .ok()
-                                    .filter(|v| (9..=32).contains(v))
-                                else {
-                                    return;
-                                };
-                                let _ = owner.update(cx, |app, cx| {
-                                    app.workspace.editor =
-                                        editor.read(cx).value().trim().to_owned();
-                                    app.workspace.start_all = *startup.read(cx);
-                                    app.workspace.disable_autosave = !*autosave_value.read(cx);
-                                    app.workspace.font_size = Some(font);
-                                    app.set_language(&selected.read(cx).clone(), win, cx);
-                                    set_font(font, cx);
-                                    app.save();
-                                    cx.notify();
-                                });
-                                win.close_dialog(cx);
-                            },
-                        )),
-                )
-                .when(valid.is_none(), |d| {
-                    d.child(muted(tr("Enter a size from 9 to 32.")).text_color(rgb(DIRTY)))
-                })
-        });
     }
 
     fn find_console(&self) -> Option<&Console> {
