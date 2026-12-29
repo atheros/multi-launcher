@@ -1,5 +1,6 @@
 use super::*;
 use crate::explorer::merge::{Page, Proposal, Review};
+use crate::explorer::preview::{self, Preview};
 use gpui_component::{
     Disableable,
     checkbox::Checkbox,
@@ -193,6 +194,8 @@ impl Launcher {
                 } else {
                     "folder"
                 }
+            } else if preview::image_format(Path::new(item.id.as_ref() as &str)).is_some() {
+                "file-image"
             } else {
                 "file-code"
             };
@@ -704,18 +707,34 @@ impl Launcher {
             return empty(tr("Select a file to edit"));
         };
         let name = ex.file.clone().unwrap();
-        let mut header = bar().child(icon("file-code", MUTED)).child(
+        let glyph = if preview::image_format(&path).is_some() {
+            "file-image"
+        } else {
+            "file-code"
+        };
+        let mut header = bar().child(icon(glyph, MUTED)).child(
             text(name.clone())
                 .flex_1()
                 .id("path")
                 .tooltip(project_tip(name.clone())),
         );
         let Some(doc) = ex.documents.get(&path) else {
-            return col().size_full().child(header).child(empty(
-                ex.file_error
-                    .clone()
-                    .unwrap_or_else(|| tr("Loading file…").into()),
-            ));
+            let body = match &ex.preview {
+                Some(Preview::Image(data)) => {
+                    let size = data.size(0);
+                    header =
+                        header.child(muted(format!("{} × {} px", size.width.0, size.height.0)));
+                    div().flex_1().min_h_0().p_3().child(
+                        img(data.clone())
+                            .object_fit(ObjectFit::Contain)
+                            .size_full()
+                            .id("image-preview"),
+                    )
+                }
+                Some(Preview::Error(error)) => empty(error.clone()),
+                _ => empty(tr("Loading file…")),
+            };
+            return col().size_full().child(header).child(body);
         };
         if doc.dirty || doc.review.is_some() || doc.error.is_some() || doc.saving {
             let dirty = doc.dirty;

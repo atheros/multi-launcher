@@ -1,4 +1,5 @@
 pub mod merge;
+pub mod preview;
 use super::*;
 use anyhow::{Result, ensure};
 use gpui_component::{
@@ -6,6 +7,7 @@ use gpui_component::{
     input::EditorState,
 };
 use merge::{Page, Review};
+use preview::Preview;
 use std::{
     fs,
     io::{Read, Write},
@@ -50,8 +52,7 @@ pub struct Explorer {
     pub file: Option<String>,
     pub documents: HashMap<PathBuf, Document>,
     file_task: Option<Task<()>>,
-    loaded: Option<String>,
-    pub file_error: Option<String>,
+    pub preview: Option<Preview>,
     pub change: Option<git::Change>,
     pub diff: Option<Entity<DiffState>>,
     pub diff_error: Option<String>,
@@ -82,8 +83,7 @@ impl Explorer {
             file: None,
             documents: HashMap::new(),
             file_task: None,
-            loaded: None,
-            file_error: None,
+            preview: None,
             change: None,
             diff: None,
             diff_error: None,
@@ -129,7 +129,7 @@ fn items(paths: &[String], prefix: &str) -> Vec<TreeItem> {
 
 const FILE_LIMIT: u64 = 2 * 1024 * 1024;
 
-fn source(repo: &Path, path: &Path) -> Result<String> {
+fn checked_file(repo: &Path, path: &Path) -> Result<fs::File> {
     let rel = path.strip_prefix(repo)?;
     let mut current = repo.to_owned();
     for component in rel.components() {
@@ -148,10 +148,16 @@ fn source(repo: &Path, path: &Path) -> Result<String> {
         tr("Outside the repository")
     );
     ensure!(current.is_file(), tr("Only regular files can be opened"));
+    Ok(fs::File::open(current)?)
+}
+
+fn source(repo: &Path, path: &Path) -> Result<String> {
+    read_text(checked_file(repo, path)?)
+}
+
+fn read_text(file: fs::File) -> Result<String> {
     let mut bytes = vec![];
-    fs::File::open(current)?
-        .take(FILE_LIMIT + 1)
-        .read_to_end(&mut bytes)?;
+    file.take(FILE_LIMIT + 1).read_to_end(&mut bytes)?;
     ensure!(
         bytes.len() as u64 <= FILE_LIMIT,
         tr("File exceeds the 2 MiB preview limit")
@@ -251,8 +257,7 @@ impl Launcher {
         ex.files_error = None;
         ex.file_task = None;
         ex.file = None;
-        ex.loaded = None;
-        ex.file_error = None;
+        ex.preview = None;
         ex.documents.retain(|_, d| d.dirty);
         ex.change = None;
         ex.diff = None;
@@ -332,22 +337,18 @@ impl Launcher {
         let path = repo.join(&name);
         let ex = &mut self.explorer;
         ex.file = Some(name);
-        ex.loaded = None;
-        ex.file_error = None;
+        ex.preview = None;
         ex.file_task = None;
         ex.documents.retain(|_, doc| doc.dirty);
         if !ex.documents.contains_key(&path) {
             ex.file_task = Some(cx.spawn(async move |this, cx| {
                 let result = cx
-                    .background_spawn(async move { source(&repo, &path) })
+                    .background_spawn(async move { preview::load(&repo, &path) })
                     .await;
                 let _ = this.update(cx, |app, cx| {
                     let ex = &mut app.explorer;
                     ex.file_task = None;
-                    match result {
-                        Ok(text) => ex.loaded = Some(text),
-                        Err(e) => ex.file_error = Some(e.to_string()),
-                    }
+                    ex.preview = Some(result.unwrap_or_else(|e| Preview::Error(e.to_string())));
                     cx.notify();
                 });
             }));
@@ -356,9 +357,11 @@ impl Launcher {
     }
 
     pub fn prepare_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(original) = self.explorer.loaded.take() else {
+        let Some(Preview::Text(text)) = &mut self.explorer.preview else {
             return;
         };
+        let original = std::mem::take(text);
+        self.explorer.preview = None;
         let Some(path) = self.file_path() else { return };
         let language = path
             .extension()
