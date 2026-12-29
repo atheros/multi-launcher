@@ -331,7 +331,7 @@ impl Launcher {
                 .child(icon("square-terminal", BLUE).size(px(32.)))
                 .child(text(tr("Open a shell in this project")))
                 .child(
-                    button("launch-shell", "plus", tr("New Terminal"), 0x0b1b31)
+                    button("launch-shell", "plus", tr("New Terminal"), ON_BLUE)
                         .bg(rgb(BLUE))
                         .on_click(cx.listener(|app, _, win, cx| app.new_shell(None, win, cx))),
                 );
@@ -549,7 +549,7 @@ impl Launcher {
     }
 }
 
-fn tint(profile: &Profile) -> u32 {
+fn tint(profile: &Profile) -> Tone {
     match profile
         .environment
         .as_deref()
@@ -558,7 +558,7 @@ fn tint(profile: &Profile) -> u32 {
     {
         Some("production" | "prod") => RED,
         Some("staging") => DIRTY,
-        Some("test") => 0xbca3ff,
+        Some("test") => Tone(0xbca3ff, 0x6330a5),
         _ => BLUE,
     }
 }

@@ -22,6 +22,10 @@ Settings	Ustawienia	Paramètres	Налаштування	Ajustes	Einstellungen	I
 Appearance	Wygląd	Apparence	Вигляд	Apariencia	Darstellung	Aspetto	外观	外観	모양
 Editor	Edytor	Éditeur	Редактор	Editor	Editor	Editor	编辑器	エディター	편집기
 External editor	Zewnętrzny edytor	Éditeur externe	Зовнішній редактор	Editor externo	Externer Editor	Editor esterno	外部编辑器	外部エディター	외부 편집기
+Theme	Motyw	Thème	Тема	Tema	Design	Tema	主题	テーマ	테마
+System	Systemowy	Système	Системна	Sistema	System	Sistema	跟随系统	システム	시스템
+Light	Jasny	Clair	Світла	Claro	Hell	Chiaro	浅色	ライト	라이트
+Dark	Ciemny	Sombre	Темна	Oscuro	Dunkel	Scuro	深色	ダーク	다크
 Autosave	Autozapis	Enregistrement automatique	Автозбереження	Guardado automático	Automatisch speichern	Salvataggio automatico	自动保存	自動保存	자동 저장
 Editor executable or full path	Polecenie edytora lub pełna ścieżka	Exécutable de l’éditeur ou chemin complet	Програма редактора або повний шлях	Ejecutable del editor o ruta completa	Editorprogramm oder vollständiger Pfad	Eseguibile dell’editor o percorso completo	编辑器程序或完整路径	エディターの実行ファイルまたはフルパス	편집기 실행 파일 또는 전체 경로
 Terminal font size (9–32 px)	Rozmiar czcionki terminala (9–32 px)	Taille du texte du terminal (9–32 px)	Розмір шрифту термінала (9–32 пкс)	Tamaño de letra del terminal (9–32 px)	Terminalschriftgröße (9–32 px)	Dimensione testo terminale (9–32 px)	终端字号 (9–32 px)	ターミナルの文字サイズ (9–32 px)	터미널 글꼴 크기 (9–32 px)

@@ -34,7 +34,7 @@ fn callout(title: &'static str, detail: &'static str) -> Div {
         .gap_3()
         .p_4()
         .rounded_lg()
-        .bg(rgb(0x28241f))
+        .bg(rgb(Tone(0x28241f, 0xfff3dd)))
         .child(icon("circle-alert", DIRTY).mt_1().size(px(18.)))
         .child(
             col()
@@ -186,7 +186,11 @@ impl Launcher {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(title),
                     )
-                    .child(div().text_color(rgb(0xb7c1d3)).child(description)),
+                    .child(
+                        div()
+                            .text_color(rgb(Tone(0xb7c1d3, 0x40516a)))
+                            .child(description),
+                    ),
             )
             .child(body)
             .when(!self.notice.is_empty(), |el| {

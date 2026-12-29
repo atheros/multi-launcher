@@ -20,7 +20,7 @@ npm run dev
 
 ## Get started
 
-Choose a language during setup or open **Settings** and select **Save**. English is the default. Polish, French, Ukrainian, Spanish, German, Italian, Simplified Chinese, Japanese and Korean are also available. Translations are bundled in `locales/messages.tsv`. Project content, commands and tool output retain their original text.
+The theme follows your system by default. Choose **Light** or **Dark** in **Settings → Appearance** to override it. You can also change the language there. **Apply** saves changes and keeps Settings open. **Save** also closes the dialog. English is the default. Polish, French, Ukrainian, Spanish, German, Italian, Simplified Chinese, Japanese and Korean are also available. Translations are bundled in `locales/messages.tsv`. Project content, commands and tool output retain their original text.
 
 1. Choose **File → Add Project Folder** and select a folder containing Git repositories. Multi-Launcher finds repositories and nested packages. Use **Rescan Projects** after adding a repository or package.
 2. Open **All**, find a project with **Ctrl+P** and star it to keep it in **Favorites**. On macOS use Command in place of Ctrl. **Help → Keyboard Shortcuts** lists the platform bindings.

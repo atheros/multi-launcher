@@ -43,6 +43,7 @@ fn page(title: &'static str, icon: KitIcon, group: SettingGroup) -> SettingPage 
 
 fn appearance_page(
     language: Entity<SharedString>,
+    theme: Entity<SharedString>,
     start_all: &Entity<bool>,
     size: Entity<InputState>,
 ) -> SettingPage {
@@ -61,6 +62,22 @@ fn appearance_page(
         },
     )
     .w(px(144.));
+    let selected = theme.clone();
+    let themes = SettingField::dropdown(
+        vec![
+            ("system".into(), tr("System").into()),
+            ("light".into(), tr("Light").into()),
+            ("dark".into(), tr("Dark").into()),
+        ],
+        move |cx| selected.read(cx).clone(),
+        move |mode, cx| {
+            theme.update(cx, |value, cx| {
+                *value = mode;
+                cx.notify();
+            })
+        },
+    )
+    .w(px(144.));
     let input = size.clone();
     let title = tr("Terminal font size (9–32 px)");
     let number = SettingField::render(move |_, _, _| {
@@ -73,6 +90,7 @@ fn appearance_page(
         KitIcon::Palette,
         SettingGroup::new()
             .item(SettingItem::new(tr("Language"), languages))
+            .item(SettingItem::new(tr("Theme"), themes))
             .item(SettingItem::new(
                 tr("Show All projects on startup"),
                 toggle(start_all),
@@ -134,6 +152,8 @@ impl Launcher {
             SharedString::from(i18n::LANGUAGES[i18n::language(&self.workspace.language)].0)
         });
         let start_all = cx.new(|_| self.workspace.start_all);
+        let theme =
+            cx.new(|_| SharedString::from(self.workspace.theme.map_or("system", |m| m.name())));
         let autosave = cx.new(|_| !self.workspace.disable_autosave);
         let delay = cx.new(|cx| {
             InputState::new(window, cx)
@@ -157,8 +177,9 @@ impl Launcher {
         let owner = cx.weak_entity();
         let navigation = state.clone();
         let save = {
-            let (language, start_all, size, autosave, delay, editor) = (
+            let (language, theme, start_all, size, autosave, delay, editor) = (
                 language.clone(),
+                theme.clone(),
                 start_all.clone(),
                 size.clone(),
                 autosave.clone(),
@@ -186,6 +207,12 @@ impl Launcher {
                     app.workspace.start_all = *start_all.read(cx);
                     app.set_autosave(*autosave.read(cx), ms, cx);
                     app.workspace.font_size = Some(font);
+                    app.workspace.theme = match theme.read(cx).as_ref() {
+                        "light" => Some(ThemeMode::Light),
+                        "dark" => Some(ThemeMode::Dark),
+                        _ => None,
+                    };
+                    set_theme(app.workspace.theme, win, cx);
                     app.set_language(&language.read(cx).clone(), win, cx);
                     set_font(font, cx);
                     app.save();
@@ -200,7 +227,12 @@ impl Launcher {
                 .sidebar_width(px(176.))
                 .sidebar_size_range(px(156.)..px(208.))
                 .sidebar_style(div().bg(rgb(INK)).style())
-                .page(appearance_page(language.clone(), &start_all, size.clone()))
+                .page(appearance_page(
+                    language.clone(),
+                    theme.clone(),
+                    &start_all,
+                    size.clone(),
+                ))
                 .page(editor_page(&autosave, delay.clone(), editor.clone()));
             let apply = save.clone();
             let confirm = save.clone();

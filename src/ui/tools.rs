@@ -301,7 +301,7 @@ impl Launcher {
                         el.cursor_pointer()
                             .bg(rgb(if push { SELECT } else { BLUE }))
                             .text_color(rgb(if push { BLUE } else { INK }))
-                            .hover(move |s| s.bg(rgb(if push { EDGE } else { 0x9ac1ff })))
+                            .hover(move |s| s.bg(rgb(if push { EDGE } else { BLUE_HOVER })))
                             .active(|s| s.bg(rgb(RUN)).text_color(rgb(INK)))
                             .on_click(cx.listener(move |app, _, _, cx| {
                                 app.run_git(

@@ -85,6 +85,13 @@ struct Launcher {
 impl Launcher {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let workspace = Workspace::load();
+        ui::set_theme(workspace.theme, window, cx);
+        cx.observe_window_appearance(window, |app, window, cx| {
+            if app.workspace.theme.is_none() {
+                ui::set_theme(None, window, cx);
+            }
+        })
+        .detach();
         i18n::select(&workspace.language);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find Project")));
         let tree = cx.new(|cx| TreeState::new(cx));
@@ -830,7 +837,6 @@ fn main() {
             #[cfg(target_os = "macos")]
             set_dock_icon();
             gpui_component::init(cx);
-            Theme::change(ThemeMode::Dark, None, cx);
             boltz_terminal::init(cx);
             ui::configure(cx);
             #[cfg(target_os = "macos")]

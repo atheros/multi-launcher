@@ -10,6 +10,9 @@ use std::{
 pub struct Workspace {
     #[serde(default)]
     pub language: String,
+    /// None follows the operating system.
+    #[serde(default)]
+    pub theme: Option<gpui_component::ThemeMode>,
     // Workspaces saved before onboarding was added are already configured.
     #[serde(default)]
     pub setup_pending: bool,
@@ -58,13 +61,16 @@ impl Workspace {
             .map(|p| std::path::absolute(&p).unwrap_or(p))
             .collect();
         if !args.is_empty() {
+            let preferences = fs::read(Self::file())
+                .ok()
+                .and_then(|data| serde_json::from_slice::<Self>(&data).ok())
+                .unwrap_or_default();
             return Self {
                 roots: args,
-                language: fs::read(Self::file())
-                    .ok()
-                    .and_then(|data| serde_json::from_slice::<Self>(&data).ok())
-                    .map(|w| w.language)
-                    .unwrap_or_default(),
+                language: preferences.language,
+                theme: preferences.theme,
+                disable_autosave: preferences.disable_autosave,
+                autosave_delay_ms: preferences.autosave_delay_ms,
                 ..Default::default()
             };
         }
@@ -416,8 +422,16 @@ mod tests {
         let mut workspace: super::Workspace =
             serde_json::from_str(r#"{"roots":[],"active":[]}"#).unwrap();
         assert!(!workspace.setup_pending);
+        assert_eq!(workspace.theme, None);
+        workspace.theme = Some(gpui_component::ThemeMode::Dark);
         workspace.setup_pending = true;
         let saved = serde_json::to_vec(&workspace).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<super::Workspace>(&saved)
+                .unwrap()
+                .theme,
+            workspace.theme
+        );
         assert!(
             serde_json::from_slice::<super::Workspace>(&saved)
                 .unwrap()

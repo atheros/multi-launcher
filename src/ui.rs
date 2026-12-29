@@ -18,19 +18,34 @@ use menus::Command;
 pub(super) use setup::Step;
 use terminals::Target;
 
-const INK: u32 = 0x101217;
-const PANEL: u32 = 0x171a21;
-const HEADER: u32 = 0x1c2028;
-const EDGE: u32 = 0x2b303b;
-const HOVER: u32 = 0x272d38;
-const WHITE: u32 = 0xe6eaf2;
-const MUTED: u32 = 0x969fb2;
-const DIM: u32 = 0x566074;
-const BLUE: u32 = 0x78a9ff;
-const SELECT: u32 = 0x233653;
-const RUN: u32 = 0x50cfe6;
-const DIRTY: u32 = 0xf2b962;
-const RED: u32 = 0xff858d;
+// Keep both variants in callbacks so open menus and dialogs follow theme changes.
+#[derive(Clone, Copy, PartialEq)]
+struct Tone(u32, u32);
+const INK: Tone = Tone(0x101217, 0xffffff);
+const PANEL: Tone = Tone(0x171a21, 0xf6f8fc);
+const HEADER: Tone = Tone(0x1c2028, 0xeef2f8);
+const EDGE: Tone = Tone(0x2b303b, 0xcdd5e1);
+const HOVER: Tone = Tone(0x272d38, 0xe4eaf3);
+const WHITE: Tone = Tone(0xe6eaf2, 0x182338);
+const MUTED: Tone = Tone(0x969fb2, 0x4c5d76);
+const DIM: Tone = Tone(0x566074, 0x68768b);
+const BLUE: Tone = Tone(0x78a9ff, 0x1555ac);
+const SELECT: Tone = Tone(0x233653, 0xd7e6ff);
+const RUN: Tone = Tone(0x50cfe6, 0x006678);
+const DIRTY: Tone = Tone(0xf2b962, 0x894d00);
+const RED: Tone = Tone(0xff858d, 0xae2435);
+const ON_BLUE: Tone = Tone(0x0b1b31, 0xffffff);
+const BLUE_HOVER: Tone = Tone(0x9ac1ff, 0x103f85);
+
+thread_local! {
+    // The launcher has one theme and builds all elements on the GPUI thread.
+    static DARK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn rgb(tone: Tone) -> Rgba {
+    gpui::rgb(if DARK.get() { tone.0 } else { tone.1 })
+}
+
 pub fn set_font(size: u8, cx: &mut App) {
     let mut settings = boltz_terminal::TerminalSettings::get_global(cx).clone();
     settings.font_size = px(size.clamp(9, 32) as f32);
@@ -38,14 +53,24 @@ pub fn set_font(size: u8, cx: &mut App) {
     cx.refresh_windows();
 }
 
-pub fn configure(cx: &mut App) {
-    Theme::global_mut(cx).colors.success = rgb(RUN).into();
-    use boltz_terminal::{TerminalSettings, TerminalTheme};
+pub fn set_theme(preference: Option<ThemeMode>, window: &mut Window, cx: &mut App) {
+    let mode = preference.unwrap_or_else(|| window.appearance().into());
+    DARK.set(mode.is_dark());
+    Theme::change(mode, Some(window), cx);
+    Theme::update(cx, |theme| theme.colors.success = rgb(RUN).into());
+    use boltz_terminal::{TerminalColors, TerminalTheme};
     let mut theme = TerminalTheme::default();
+    if !mode.is_dark() {
+        theme.colors = TerminalColors::light();
+    }
     theme.colors.background = rgb(INK).into();
     theme.colors.foreground = rgb(WHITE).into();
     theme.colors.cursor = rgb(BLUE).into();
     cx.set_global(theme);
+}
+
+pub fn configure(cx: &mut App) {
+    use boltz_terminal::TerminalSettings;
     let mut settings = TerminalSettings::get_global(cx).clone();
     settings.font_size = px(14.);
     settings.shell_integration = false;
@@ -81,7 +106,7 @@ fn language_picker(
 fn col() -> Div {
     div().flex().flex_col().min_h_0().min_w_0()
 }
-fn icon(name: &str, color: u32) -> Svg {
+fn icon(name: &str, color: Tone) -> Svg {
     svg()
         .path(format!("icons/{name}.svg"))
         .size(px(15.))
@@ -105,7 +130,7 @@ fn bar() -> Div {
         .border_b_1()
         .border_color(rgb(EDGE))
 }
-fn button(id: impl Into<ElementId>, glyph: &str, title: &str, color: u32) -> Stateful<Div> {
+fn button(id: impl Into<ElementId>, glyph: &str, title: &str, color: Tone) -> Stateful<Div> {
     row()
         .id(id)
         .h(px(29.))
@@ -117,7 +142,7 @@ fn button(id: impl Into<ElementId>, glyph: &str, title: &str, color: u32) -> Sta
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .text_color(rgb(color))
-        .hover(move |s| s.bg(rgb(if color == 0x0b1b31 { 0x9ac1ff } else { HOVER })))
+        .hover(move |s| s.bg(rgb(if color == ON_BLUE { BLUE_HOVER } else { HOVER })))
         .active(|s| s.bg(rgb(SELECT)))
         .child(icon(glyph, color))
         .when(!title.is_empty(), |el| el.child(title.to_owned()))
@@ -127,12 +152,12 @@ fn icon_button(
     id: impl Into<ElementId>,
     glyph: &str,
     hint: impl Into<String>,
-    color: u32,
+    color: Tone,
 ) -> Stateful<Div> {
     button(id, glyph, "", color).tooltip(project_tip(hint))
 }
 
-fn dot(color: u32) -> Div {
+fn dot(color: Tone) -> Div {
     div()
         .size(px(7.))
         .rounded_full()
@@ -158,7 +183,7 @@ fn project_tip(text: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> Any
 fn hint_icon(
     id: &'static str,
     glyph: &str,
-    color: u32,
+    color: Tone,
     size: f32,
     hint: impl Into<String>,
 ) -> Stateful<Div> {
@@ -373,7 +398,7 @@ impl Launcher {
             let tint = if selected {
                 BLUE
             } else if matches!(node.kind, Kind::Multi | Kind::Root) {
-                0xa6c5fa
+                Tone(0xa6c5fa, 0x365985)
             } else {
                 MUTED
             };
@@ -1004,7 +1029,7 @@ impl Launcher {
                     )
                     .child(muted(command))
                     .child(
-                        button("run", "play", tr("Run Script"), 0x0b1b31)
+                        button("run", "play", tr("Run Script"), ON_BLUE)
                             .bg(rgb(BLUE))
                             .px_4()
                             .h(px(34.))
