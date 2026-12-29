@@ -139,25 +139,32 @@ impl Launcher {
                 .max(32.)
                 .step(1.)
         });
-        let appearance = appearance_page(language.clone(), &start_all, size.clone());
-        let editing = editor_page(&autosave, editor.clone());
         let owner = cx.weak_entity();
         let navigation = state.clone();
-        let save = move |_: &ClickEvent, win: &mut Window, cx: &mut App| {
-            let Some(font) = font_size(&size, cx) else {
-                navigation.update(cx, |state, cx| state.reveal_item("font-size", cx));
-                return false;
-            };
-            let _ = owner.update(cx, |app, cx| {
-                app.workspace.editor = editor.read(cx).value().trim().to_owned();
-                app.workspace.start_all = *start_all.read(cx);
-                app.workspace.disable_autosave = !*autosave.read(cx);
-                app.workspace.font_size = Some(font);
-                app.set_language(&language.read(cx).clone(), win, cx);
-                set_font(font, cx);
-                app.save();
-            });
-            true
+        let save = {
+            let (language, start_all, size, autosave, editor) = (
+                language.clone(),
+                start_all.clone(),
+                size.clone(),
+                autosave.clone(),
+                editor.clone(),
+            );
+            move |_: &ClickEvent, win: &mut Window, cx: &mut App| {
+                let Some(font) = font_size(&size, cx) else {
+                    navigation.update(cx, |state, cx| state.reveal_item("font-size", cx));
+                    return false;
+                };
+                let _ = owner.update(cx, |app, cx| {
+                    app.workspace.editor = editor.read(cx).value().trim().to_owned();
+                    app.workspace.start_all = *start_all.read(cx);
+                    app.workspace.disable_autosave = !*autosave.read(cx);
+                    app.workspace.font_size = Some(font);
+                    app.set_language(&language.read(cx).clone(), win, cx);
+                    set_font(font, cx);
+                    app.save();
+                });
+                true
+            }
         };
         window.open_dialog(cx, move |dialog, _, _| {
             let settings = Settings::new("launcher-settings")
@@ -166,8 +173,9 @@ impl Launcher {
                 .sidebar_width(px(176.))
                 .sidebar_size_range(px(156.)..px(208.))
                 .sidebar_style(div().bg(rgb(INK)).style())
-                .page(appearance.clone())
-                .page(editing.clone());
+                .page(appearance_page(language.clone(), &start_all, size.clone()))
+                .page(editor_page(&autosave, editor.clone()));
+            let apply = save.clone();
             let confirm = save.clone();
             dialog
                 .centered()
@@ -196,6 +204,11 @@ impl Launcher {
                                 .label(tr("Cancel"))
                                 .on_click(|_, win, cx| win.close_dialog(cx)),
                         )
+                        .child(Button::new("apply").label(tr("Apply")).on_click(
+                            move |event, win, cx| {
+                                apply(event, win, cx);
+                            },
+                        ))
                         .child(
                             Button::new("save")
                                 .primary()
