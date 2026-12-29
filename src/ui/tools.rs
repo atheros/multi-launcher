@@ -210,19 +210,7 @@ impl Launcher {
                 .min_w_0()
                 .flex_1()
                 .gap_1()
-                .when(folder, |s| {
-                    s.child(
-                        icon(
-                            if entry.is_expanded() {
-                                "chevron-down"
-                            } else {
-                                "chevron-right"
-                            },
-                            MUTED,
-                        )
-                        .size(px(12.)),
-                    )
-                })
+                .child(expand_slot(folder, entry.is_expanded()))
                 .child(icon(glyph, if folder || selected { BLUE } else { MUTED }))
                 .child(text(item.label.clone()).text_size(px(13.)).flex_1())
                 .when(dirty, |s| s.child(dot(DIRTY)))

@@ -197,6 +197,17 @@ fn hint_icon(
         .tooltip(project_tip(hint))
 }
 
+fn expand_slot(folder: bool, expanded: bool) -> Div {
+    div().w(px(18.)).flex_shrink_0().when(folder, |slot| {
+        let (arrow, hint) = if expanded {
+            ("chevron-down", tr("Collapse"))
+        } else {
+            ("chevron-right", tr("Expand"))
+        };
+        slot.child(hint_icon("expand", arrow, MUTED, 13., hint))
+    })
+}
+
 fn copy_item(label: &'static str, value: String) -> PopupMenuItem {
     PopupMenuItem::new(label)
         .icon(IconName::Copy)
@@ -415,15 +426,8 @@ impl Launcher {
                 })
                 .count();
             let mut line = row().flex_1().min_w_0().gap_0().h_full();
-            if entry.is_folder() {
-                let (arrow, hint) = if entry.is_expanded() {
-                    ("chevron-down", tr("Collapse"))
-                } else {
-                    ("chevron-right", tr("Expand"))
-                };
-                line = line.child(hint_icon("expand", arrow, MUTED, 13., hint));
-            } else if tree {
-                line = line.child(div().w(px(18.)).flex_shrink_0());
+            if tree || entry.is_folder() {
+                line = line.child(expand_slot(entry.is_folder(), entry.is_expanded()));
             }
             line = line
                 .child(hint_icon("kind", glyph, tint, 15., description))
