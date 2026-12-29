@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.3.0](https://github.com/atheros/multi-launcher/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* apply settings without closing the dialog ([5ad0cc1](https://github.com/atheros/multi-launcher/commit/5ad0cc1f326e39973708343120a86783da0acd70))
+* configure the editor autosave delay ([b64ec79](https://github.com/atheros/multi-launcher/commit/b64ec79a6300bc6504f3496ef66e6419e273186b))
+* edit files directly on opening with autosave and draft safeguards ([60a56f4](https://github.com/atheros/multi-launcher/commit/60a56f42be1e1fb4426d9350cf08480e9d7d4dfb))
+* follow system appearance and offer light and dark themes ([f06af0d](https://github.com/atheros/multi-launcher/commit/f06af0d0515e09a8677b823a22b97b240e7df745))
+* offer the system default app for unsupported binary files ([bd1c0b2](https://github.com/atheros/multi-launcher/commit/bd1c0b2e564393c0c91c36e1635936979a5b9946))
+* organize settings into Appearance and Editor pages ([083f6cc](https://github.com/atheros/multi-launcher/commit/083f6cc93d956d013106a78b0f12caea3704b53a))
+* pan and zoom image previews with optional nearest-neighbour scaling ([c2ae6e7](https://github.com/atheros/multi-launcher/commit/c2ae6e7265b37a7e225cb12001f6c9a781004ed4))
+* preview common images and animations in the file browser ([78153b6](https://github.com/atheros/multi-launcher/commit/78153b6296411c759d656c7c277798dc5fff126d))
+* soft-wrap long lines in the file editor ([5847882](https://github.com/atheros/multi-launcher/commit/5847882eb1575af7943e9c25d8d7e8b8b3242405))
+
+
+### Bug Fixes
+
+* reserve a consistent expand arrow column in tree views ([8408747](https://github.com/atheros/multi-launcher/commit/84087478c2fa43f6fa9c673f77d398e725767f42))
+* translate file review and Git validation messages ([31444a6](https://github.com/atheros/multi-launcher/commit/31444a6c40258bcaaf92232ffa30703de705bbb4))
+* translate profile validation, session notices and Git summaries ([4718e01](https://github.com/atheros/multi-launcher/commit/4718e01292c035de600e05bd95537b1a285cf11a))
+
 ## [0.2.0](https://github.com/atheros/multi-launcher/compare/v0.1.0...v0.2.0) (2026-12-27)
 
 
