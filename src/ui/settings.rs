@@ -100,17 +100,25 @@ fn appearance_page(
     )
 }
 
-fn editor_page(autosave: &Entity<bool>, editor: Entity<InputState>) -> SettingPage {
+fn editor_page(
+    autosave: &Entity<bool>,
+    delay: Entity<InputState>,
+    editor: Entity<InputState>,
+) -> SettingPage {
+    let delay_title = tr("Autosave delay (100–60000 ms)");
+    let number = SettingField::render(move |_, _, _| {
+        NumberInput::new(&delay)
+            .accessibility_label(delay_title)
+            .w(px(144.))
+    });
     let title = tr("External editor");
     let path = SettingField::render(move |_, _, _| Input::new(&editor).aria_label(title));
     page(
         tr("Editor"),
         KitIcon::FileCode,
         SettingGroup::new()
-            .item(
-                SettingItem::new(tr("Autosave"), toggle(autosave))
-                    .description(tr("Autosave after 1 second of inactivity")),
-            )
+            .item(SettingItem::new(tr("Autosave"), toggle(autosave)))
+            .item(SettingItem::new(delay_title, number).id("autosave-delay"))
             .item(
                 SettingItem::new(title, path)
                     .description(tr("Editor executable or full path"))
@@ -127,6 +135,13 @@ impl Launcher {
         });
         let start_all = cx.new(|_| self.workspace.start_all);
         let autosave = cx.new(|_| !self.workspace.disable_autosave);
+        let delay = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(self.workspace.autosave_delay_ms().to_string())
+                .min(*Workspace::AUTOSAVE_RANGE.start() as f64)
+                .max(*Workspace::AUTOSAVE_RANGE.end() as f64)
+                .step(100.)
+        });
         let editor = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("code")
@@ -142,11 +157,12 @@ impl Launcher {
         let owner = cx.weak_entity();
         let navigation = state.clone();
         let save = {
-            let (language, start_all, size, autosave, editor) = (
+            let (language, start_all, size, autosave, delay, editor) = (
                 language.clone(),
                 start_all.clone(),
                 size.clone(),
                 autosave.clone(),
+                delay.clone(),
                 editor.clone(),
             );
             move |_: &ClickEvent, win: &mut Window, cx: &mut App| {
@@ -154,10 +170,21 @@ impl Launcher {
                     navigation.update(cx, |state, cx| state.reveal_item("font-size", cx));
                     return false;
                 };
+                let Some(ms) = delay
+                    .read(cx)
+                    .value()
+                    .parse()
+                    .ok()
+                    .filter(|ms| Workspace::AUTOSAVE_RANGE.contains(ms))
+                else {
+                    navigation.update(cx, |state, cx| state.reveal_item("autosave-delay", cx));
+                    delay.read(cx).focus_handle(cx).focus(win, cx);
+                    return false;
+                };
                 let _ = owner.update(cx, |app, cx| {
                     app.workspace.editor = editor.read(cx).value().trim().to_owned();
                     app.workspace.start_all = *start_all.read(cx);
-                    app.workspace.disable_autosave = !*autosave.read(cx);
+                    app.set_autosave(*autosave.read(cx), ms, cx);
                     app.workspace.font_size = Some(font);
                     app.set_language(&language.read(cx).clone(), win, cx);
                     set_font(font, cx);
@@ -174,7 +201,7 @@ impl Launcher {
                 .sidebar_size_range(px(156.)..px(208.))
                 .sidebar_style(div().bg(rgb(INK)).style())
                 .page(appearance_page(language.clone(), &start_all, size.clone()))
-                .page(editor_page(&autosave, editor.clone()));
+                .page(editor_page(&autosave, delay.clone(), editor.clone()));
             let apply = save.clone();
             let confirm = save.clone();
             dialog

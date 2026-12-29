@@ -27,9 +27,19 @@ pub struct Workspace {
     pub font_size: Option<u8>,
     #[serde(default)]
     pub disable_autosave: bool,
+    #[serde(default)]
+    pub autosave_delay_ms: Option<u64>,
 }
 
 impl Workspace {
+    pub const AUTOSAVE_RANGE: std::ops::RangeInclusive<u64> = 100..=60_000;
+
+    pub fn autosave_delay_ms(&self) -> u64 {
+        self.autosave_delay_ms
+            .filter(|ms| Self::AUTOSAVE_RANGE.contains(ms))
+            .unwrap_or(1000)
+    }
+
     fn file() -> PathBuf {
         #[cfg(debug_assertions)]
         if let Some(dir) = std::env::var_os("MULTI_LAUNCHER_DEV_CONFIG") {
@@ -386,6 +396,21 @@ pub fn github(path: &Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn autosave_delay_defaults_and_round_trips() {
+        let mut w: super::Workspace = serde_json::from_str(r#"{"roots":[],"active":[]}"#).unwrap();
+        assert_eq!(w.autosave_delay_ms(), 1000);
+        for ms in [0, 100, 750, 60_000, 60_001] {
+            w.autosave_delay_ms = Some(ms);
+            let saved = serde_json::to_vec(&w).unwrap();
+            let restored: super::Workspace = serde_json::from_slice(&saved).unwrap();
+            assert_eq!(
+                restored.autosave_delay_ms(),
+                if matches!(ms, 0 | 60_001) { 1000 } else { ms }
+            );
+        }
+    }
+
     #[test]
     fn setup_state_preserves_existing_workspaces() {
         let mut workspace: super::Workspace =

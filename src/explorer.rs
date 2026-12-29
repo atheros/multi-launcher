@@ -439,13 +439,36 @@ impl Launcher {
         self.queue_save(path, true, cx);
     }
 
+    pub fn set_autosave(&mut self, enabled: bool, delay: u64, cx: &mut Context<Self>) {
+        if self.workspace.disable_autosave != enabled && self.workspace.autosave_delay_ms() == delay
+        {
+            return;
+        }
+        self.workspace.disable_autosave = !enabled;
+        self.workspace.autosave_delay_ms = Some(delay);
+        let mut pending = Vec::new();
+        for (path, doc) in &mut self.explorer.documents {
+            // Leave manual and already running saves alone.
+            if !doc.saving && doc.job.is_some() {
+                doc.cancel_pending_save();
+                if enabled {
+                    pending.push(path.clone());
+                }
+            }
+        }
+        for path in pending {
+            self.queue_save(path, false, cx);
+        }
+    }
+
     fn queue_save(&mut self, path: PathBuf, manual: bool, cx: &mut Context<Self>) {
+        let delay = Duration::from_millis(self.workspace.autosave_delay_ms());
         let doc = self.explorer.documents.get_mut(&path).unwrap();
         doc.error = None;
         doc.saving = manual;
         doc.job = Some(cx.spawn(async move |this, cx| {
             if !manual {
-                cx.background_executor().timer(Duration::from_secs(1)).await;
+                cx.background_executor().timer(delay).await;
             }
             let Ok(Some((repo, base, draft))) = this.update(cx, |app, cx| {
                 let doc = app.explorer.documents.get_mut(&path)?;
