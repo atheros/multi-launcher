@@ -372,7 +372,7 @@ impl Launcher {
                 .line_number(true)
                 .indent_guides(true)
                 .folding(true)
-                .soft_wrap(false)
+                .soft_wrap(true)
                 .default_value(original.replace("\r\n", "\n"))
         });
         let key = path.clone();
