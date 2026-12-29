@@ -55,6 +55,7 @@ mod tests {
             "panel-left-close",
             "file-code",
             "file-image",
+            "maximize",
             "file-diff",
             "git-merge",
             "save",

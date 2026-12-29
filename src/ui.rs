@@ -1,3 +1,4 @@
+mod image_view;
 mod profile_form;
 mod settings;
 mod setup;

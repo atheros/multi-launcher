@@ -724,12 +724,7 @@ impl Launcher {
                     let size = data.size(0);
                     header =
                         header.child(muted(format!("{} × {} px", size.width.0, size.height.0)));
-                    div().flex_1().min_h_0().p_3().child(
-                        img(data.clone())
-                            .object_fit(ObjectFit::Contain)
-                            .size_full()
-                            .id("image-preview"),
-                    )
+                    col().flex_1().child(image_view::ImageView(data.clone()))
                 }
                 Some(Preview::Error(error)) => empty(error.clone()),
                 _ => empty(tr("Loading file…")),
