@@ -380,6 +380,31 @@ impl Launcher {
         let count = self.sessions.values().filter(|s| s.live).count();
         let scanning = self.scanning;
         let tree_view = self.tree_tabs.contains(&self.filter);
+        let mut failures = HashSet::new();
+        for path in self
+            .sessions
+            .iter()
+            .filter(|(_, s)| s.unread_failure)
+            .map(|(k, _)| &k.0)
+            .chain(
+                self.terminals
+                    .tabs
+                    .values()
+                    .filter(|t| t.unread_failure)
+                    .map(|t| &t.path),
+            )
+            .chain(
+                self.repositories
+                    .iter()
+                    .filter(|(_, r)| r.unread_failure)
+                    .map(|(path, _)| path),
+            )
+        {
+            failures.insert(path.clone());
+            if tree_view {
+                failures.extend(path.ancestors().skip(1).map(PathBuf::from));
+            }
+        }
         let empty = self.tree.read(cx).entry(0).is_none();
         let owner = cx.weak_entity();
         let menu_owner = owner.clone();
@@ -432,7 +457,13 @@ impl Launcher {
                 line = line.child(expand_slot(entry.is_folder(), entry.is_expanded()));
             }
             line = line
-                .child(hint_icon("kind", glyph, tint, 15., description))
+                .child(
+                    hint_icon("kind", glyph, tint, 15., description)
+                        .relative()
+                        .when(failures.contains(path), |s| {
+                            s.child(dot(RED).absolute().top_0().right_0())
+                        }),
+                )
                 .child(
                     text(item.label.clone())
                         .text_size(px(13.))
@@ -787,6 +818,8 @@ impl Launcher {
                             .map(|(index, (name, command))| {
                                 let key = Key(path.clone(), name.clone());
                                 let live = self.sessions.get(&key).is_some_and(|s| s.live);
+                                let failed =
+                                    self.sessions.get(&key).is_some_and(|s| s.unread_failure);
                                 let active = self.key().as_ref() == Some(&key);
                                 let target = key.clone();
                                 let definition = command.clone();
@@ -814,6 +847,7 @@ impl Launcher {
                                                         r.child(icon("npm", RED).size(px(22.)))
                                                     })
                                                     .when(live, |s| s.child(dot(RUN)))
+                                                    .when(failed, |s| s.child(dot(RED)))
                                                     .child(
                                                         text(name.to_string())
                                                             .font_weight(FontWeight::MEDIUM),
@@ -1225,8 +1259,6 @@ impl Launcher {
         }
         let tint = if busy.is_some() {
             RUN
-        } else if state.is_some_and(|s| s.failed) {
-            RED
         } else if state.is_some_and(|s| s.show) {
             BLUE
         } else {
@@ -1239,6 +1271,13 @@ impl Launcher {
                 tr("Toggle Git console"),
                 tint,
             )
+            .relative()
+            .when(state.is_some_and(|s| s.unread_failure), |s| {
+                s.child(dot(RED).absolute().top_0().right_0())
+            })
+            .when(busy.is_some(), |s| {
+                s.child(dot(GREEN).absolute().bottom_0().right_0())
+            })
             .on_click(cx.listener(|app, _, _, cx| {
                 if let Some(repo) = app.repo().cloned() {
                     let state = app.repositories.entry(repo).or_default();
@@ -1320,6 +1359,34 @@ impl Launcher {
                         }
                     })),
             )
+    }
+
+    // Match main_content: Git output covers the current tool, and a split shows both tabs.
+    fn mark_output_seen(&mut self) {
+        if let Some(repo) = self.repo().cloned()
+            && let Some(state) = self.repositories.get_mut(&repo)
+            && state.show
+        {
+            state.unread_failure = false;
+        } else if let Some(key) = self.key()
+            && let Some(session) = self.sessions.get_mut(&key)
+        {
+            session.unread_failure = false;
+        } else if let Some(id) = self.active_tab() {
+            let pair = self
+                .selected
+                .as_ref()
+                .and_then(|path| self.terminals.splits.get(path));
+            for id in pair
+                .map_or([Some(id), None], |p| [Some(p.first), Some(p.second)])
+                .into_iter()
+                .flatten()
+            {
+                if let Some(tab) = self.terminals.tabs.get_mut(&id) {
+                    tab.unread_failure = false;
+                }
+            }
+        }
     }
 
     fn details(&self, compact: bool, cx: &mut Context<Self>) -> Div {
@@ -1454,6 +1521,9 @@ impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(step) = self.setup {
             return self.setup_view(step, cx);
+        }
+        if window.is_window_active() && !window.has_active_dialog(cx) {
+            self.mark_output_seen();
         }
         if self.finding.is_some()
             && (self.finding != self.current_console() || self.find_console().is_none())

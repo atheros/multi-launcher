@@ -33,6 +33,8 @@ The theme follows your system by default. Choose **Light** or **Dark** in **Sett
 3. Select a script to inspect its command. Double-click it or press **Ctrl+Enter** to run it in its package directory. Only run scripts from projects you trust.
 4. Use **Run → Running Scripts** to jump to a terminal. **Stop** sends Ctrl+C. **Restart** terminates the managed process tree before relaunching the script.
 
+Red dots mark unseen failures in projects, scripts, terminal sessions and Git output. Viewing the corresponding console in the active window clears its dot. Green dots on the toolbar show what is running.
+
 The first launch wizard suggests the Git repository enclosing the working directory. Add or remove folders there, or skip this step and use the File menu later. Existing workspaces skip setup. Settings, folders, favorites and terminal approvals are stored in `multi-launcher/workspace.json` in your OS configuration directory. To try a folder without saving workspace changes, run `npm run dev -- "/path/to/projects"`. For an isolated debug workspace, set `MULTI_LAUNCHER_DEV_CONFIG` to an empty directory.
 
 Reopen **Help → Setup Wizard** to revisit the walkthrough or update your language and project folders. Changes in the wizard take effect immediately. Existing favorites, scripts and terminal sessions are preserved.

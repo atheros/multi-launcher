@@ -14,6 +14,7 @@ pub struct Repository {
     pub busy: Option<Action>,
     pub show: bool,
     pub failed: bool,
+    pub unread_failure: bool,
     pub lines: std::collections::VecDeque<git::Output>,
     pub scroll: ScrollHandle,
 }
@@ -179,6 +180,7 @@ impl Launcher {
                 let state = app.repositories.get_mut(&repo).unwrap();
                 let action = state.busy.take().unwrap();
                 state.failed = !matches!(outcome, Ok(git::Outcome::Complete));
+                state.unread_failure |= state.failed;
                 if local && state.failed {
                     state.show = true;
                 }

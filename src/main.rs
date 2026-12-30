@@ -41,9 +41,28 @@ struct Session {
     console: Option<Console>,
     status: String,
     live: bool,
+    unread_failure: bool,
     restart: bool,
     command: String,
     manager: &'static str,
+}
+
+fn run_failed(status: &str, success: Option<bool>) -> bool {
+    success == Some(false) && !matches!(status, "Stopping" | "Killing" | "Restarting")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::run_failed;
+    #[test]
+    fn only_unexpected_failures_need_attention() {
+        assert!(run_failed("Running", Some(false)));
+        assert!(!run_failed("Running", Some(true)));
+        assert!(!run_failed("Running", None));
+        for action in ["Stopping", "Killing", "Restarting"] {
+            assert!(!run_failed(action, Some(false)));
+        }
+    }
 }
 
 struct Launcher {
@@ -88,6 +107,8 @@ impl Launcher {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let workspace = Workspace::load();
         ui::set_theme(workspace.theme, window, cx);
+        cx.observe_window_activation(window, |_, _, cx| cx.notify())
+            .detach();
         cx.observe_window_appearance(window, |app, window, cx| {
             if app.workspace.theme.is_none() {
                 ui::set_theme(None, window, cx);
@@ -450,7 +471,10 @@ impl Launcher {
 
     fn sync_scripts(&mut self, path: &PathBuf) {
         for (key, s) in &self.sessions {
-            if &key.0 == path && s.live && !self.scripts.iter().any(|(n, _)| *n == key.1) {
+            if &key.0 == path
+                && (s.live || s.unread_failure)
+                && !self.scripts.iter().any(|(n, _)| *n == key.1)
+            {
                 self.scripts.push((key.1.clone(), s.command.clone()));
             }
         }
@@ -591,6 +615,7 @@ impl Launcher {
                 console: None,
                 status: "Starting".into(),
                 live: true,
+                unread_failure: false,
                 restart: false,
                 command,
                 manager,
@@ -627,7 +652,8 @@ impl Launcher {
                         Err(e) => {
                             app.notice = format!("{} · {e}", tr("Launch failed"));
                             session.live = false;
-                            session.status = "Failed".into();
+                            session.status = app.notice.clone();
+                            session.unread_failure = true;
                             app.record(app.notice.clone());
                             app.rebuild(cx);
                             app.update_quit(win, cx);
@@ -645,6 +671,7 @@ impl Launcher {
                     return;
                 };
                 s.live = false;
+                s.unread_failure = run_failed(&s.status, status.map(|exit| exit.success()));
                 if !app.workspace.hide_exit_codes
                     && let Some(code) = status.and_then(|v| v.code())
                     && let Some(console) = &s.console
@@ -664,10 +691,13 @@ impl Launcher {
                 app.finished.push_back(key.clone());
                 if app.finished.len() > 8 {
                     let visible = app.key();
-                    if let Some(index) = app
+                    // Prefer retaining unread failures within the console history limit.
+                    if let Some((index, _)) = app
                         .finished
                         .iter()
-                        .position(|k| Some(k) != visible.as_ref())
+                        .enumerate()
+                        .filter(|(_, k)| Some(*k) != visible.as_ref())
+                        .min_by_key(|(_, k)| app.sessions[*k].unread_failure)
                     {
                         let oldest = app.finished.remove(index).unwrap();
                         app.sessions.remove(&oldest);

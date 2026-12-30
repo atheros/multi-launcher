@@ -256,6 +256,7 @@ impl Launcher {
                     .when(active, |s| s.bg(rgb(SELECT)))
                     .when(!active, |s| s.hover(|s| s.bg(rgb(HOVER))))
                     .child(icon("square-terminal", if tab.live { RUN } else { DIM }))
+                    .when(tab.unread_failure, |s| s.child(dot(RED)))
                     .child(text(tab.title.clone()).flex_1())
                     .child(
                         icon_button(("close-tab", id), "close", close, MUTED).on_click(

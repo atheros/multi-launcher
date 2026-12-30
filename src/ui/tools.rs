@@ -32,6 +32,15 @@ impl Launcher {
             .and_then(|r| self.repositories.get(r))
             .and_then(|r| r.summary.as_ref())
             .map_or(0, |s| s.added + s.modified + s.deleted);
+        let failed_scripts = self
+            .sessions
+            .iter()
+            .any(|(k, s)| s.unread_failure && Some(&k.0) == self.selected.as_ref());
+        let failed_terminals = self
+            .terminals
+            .tabs
+            .values()
+            .any(|t| t.unread_failure && Some(&t.path) == self.selected.as_ref());
         let mut rail = col()
             .h_full()
             .w(px(45.))
@@ -90,12 +99,17 @@ impl Launcher {
                         )
                     })
                     .child(icon(glyph, color).size(px(18.)))
+                    .when(
+                        (mode == Mode::Scripts && failed_scripts)
+                            || (mode == Mode::Terminals && failed_terminals),
+                        |s| s.child(dot(RED).absolute().top_0().right_0()),
+                    )
                     .when(mode == Mode::Scripts && running > 0, |s| {
-                        s.child(dot(RUN).absolute().top_0().right_0())
+                        s.child(dot(GREEN).absolute().bottom_0().right_0())
                     })
                     .when(
                         mode == Mode::Terminals && self.terminals.count(self.selected.as_ref()) > 0,
-                        |s| s.child(dot(RUN).absolute().top_0().right_0()),
+                        |s| s.child(dot(GREEN).absolute().bottom_0().right_0()),
                     )
                     .when(mode == Mode::Changes && changes > 0, |s| {
                         s.child(

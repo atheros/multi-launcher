@@ -152,6 +152,7 @@ pub struct Tab {
     pub console: Option<Console>,
     pub status: String,
     pub live: bool,
+    pub unread_failure: bool,
     focus: Option<Subscription>,
     closing: bool,
     restart: bool,
@@ -334,6 +335,7 @@ impl Launcher {
                 title,
                 spec,
                 live: true,
+                unread_failure: false,
                 focus: None,
                 console: None,
                 status: "Starting".into(),
@@ -376,7 +378,7 @@ impl Launcher {
                             true
                         }
                         Err(e) => {
-                            app.finish_tab(id, format!("{} · {e}", tr("Failed")), win, cx);
+                            app.finish_tab(id, format!("{} · {e}", tr("Failed")), true, win, cx);
                             false
                         }
                     }
@@ -385,7 +387,8 @@ impl Launcher {
             if !started {
                 return;
             }
-            let code = rx.recv().await.ok().flatten().and_then(|v| v.code());
+            let exit = rx.recv().await.ok().flatten();
+            let code = exit.and_then(|v| v.code());
             let status =
                 code.map_or_else(|| "Closed".into(), |c| format!("{} {c}", tr("Exit code")));
             let _ = owner.update_in(cx, |app, win, cx| {
@@ -399,7 +402,7 @@ impl Launcher {
                 {
                     console.finish(code, cx);
                 }
-                app.finish_tab(id, status, win, cx)
+                app.finish_tab(id, status, exit.is_some_and(|s| !s.success()), win, cx)
             });
         })
         .detach();
@@ -415,11 +418,19 @@ impl Launcher {
         }
         self.terminals.active(self.selected.as_ref()?)
     }
-    fn finish_tab(&mut self, id: usize, status: String, win: &mut Window, cx: &mut Context<Self>) {
+    fn finish_tab(
+        &mut self,
+        id: usize,
+        status: String,
+        failed: bool,
+        win: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.terminals.tabs.get_mut(&id) else {
             return;
         };
         tab.live = false;
+        tab.unread_failure = failed && !tab.closing;
         tab.status = status;
         if tab.closing {
             let restart = tab.restart;
