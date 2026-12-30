@@ -45,6 +45,7 @@ fn appearance_page(
     language: Entity<SharedString>,
     theme: Entity<SharedString>,
     start_all: &Entity<bool>,
+    exit_codes: &Entity<bool>,
     size: Entity<InputState>,
 ) -> SettingPage {
     let selected = language.clone();
@@ -94,6 +95,10 @@ fn appearance_page(
             .item(SettingItem::new(
                 tr("Show All projects on startup"),
                 toggle(start_all),
+            ))
+            .item(SettingItem::new(
+                tr("Show terminal exit codes"),
+                toggle(exit_codes),
             ))
             .item(SettingItem::new(title, number).id("font-size"))
             .item(SettingItem::render(move |_, _, cx| {
@@ -154,6 +159,7 @@ impl Launcher {
         let start_all = cx.new(|_| self.workspace.start_all);
         let theme =
             cx.new(|_| SharedString::from(self.workspace.theme.map_or("system", |m| m.name())));
+        let exit_codes = cx.new(|_| !self.workspace.hide_exit_codes);
         let autosave = cx.new(|_| !self.workspace.disable_autosave);
         let delay = cx.new(|cx| {
             InputState::new(window, cx)
@@ -177,6 +183,7 @@ impl Launcher {
         let owner = cx.weak_entity();
         let navigation = state.clone();
         let save = {
+            let exit_codes = exit_codes.clone();
             let (language, theme, start_all, size, autosave, delay, editor) = (
                 language.clone(),
                 theme.clone(),
@@ -204,6 +211,7 @@ impl Launcher {
                 };
                 let _ = owner.update(cx, |app, cx| {
                     app.workspace.editor = editor.read(cx).value().trim().to_owned();
+                    app.workspace.hide_exit_codes = !*exit_codes.read(cx);
                     app.workspace.start_all = *start_all.read(cx);
                     app.set_autosave(*autosave.read(cx), ms, cx);
                     app.workspace.font_size = Some(font);
@@ -231,6 +239,7 @@ impl Launcher {
                     language.clone(),
                     theme.clone(),
                     &start_all,
+                    &exit_codes,
                     size.clone(),
                 ))
                 .page(editor_page(&autosave, delay.clone(), editor.clone()));

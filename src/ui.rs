@@ -34,6 +34,7 @@ const BLUE: Tone = Tone(0x78a9ff, 0x1555ac);
 const SELECT: Tone = Tone(0x233653, 0xd7e6ff);
 const RUN: Tone = Tone(0x50cfe6, 0x006678);
 const DIRTY: Tone = Tone(0xf2b962, 0x894d00);
+const GREEN: Tone = Tone(0x73c991, 0x287a37);
 const RED: Tone = Tone(0xff858d, 0xae2435);
 const ON_BLUE: Tone = Tone(0x0b1b31, 0xffffff);
 const BLUE_HOVER: Tone = Tone(0x9ac1ff, 0x103f85);
@@ -1292,19 +1293,31 @@ impl Launcher {
                     .when(state.lines.is_empty(), |el| {
                         el.child(muted(tr("No Git operations yet.")))
                     })
-                    .children(state.lines.iter().map(|line| {
-                        div()
-                            .text_color(rgb(if line.starts_with("$ ") {
-                                BLUE
-                            } else if line.contains("failed")
-                                || line.starts_with("fatal:")
-                                || line.starts_with("error:")
-                            {
-                                RED
-                            } else {
-                                WHITE
-                            }))
-                            .child(line.clone())
+                    .children(state.lines.iter().filter_map(|line| {
+                        match line {
+                            git::Output::Exit(code) => {
+                                (!self.workspace.hide_exit_codes).then(|| {
+                                    div()
+                                        .text_center()
+                                        .text_color(rgb(if *code == 0 { GREEN } else { RED }))
+                                        .child(runner::exit_line(*code, 32))
+                                })
+                            }
+                            git::Output::Text(line) => Some(
+                                div()
+                                    .text_color(rgb(if line.starts_with("$ ") {
+                                        BLUE
+                                    } else if line.contains("failed")
+                                        || line.starts_with("fatal:")
+                                        || line.starts_with("error:")
+                                    {
+                                        RED
+                                    } else {
+                                        WHITE
+                                    }))
+                                    .child(line.clone()),
+                            ),
+                        }
                     })),
             )
     }

@@ -13,16 +13,16 @@ pub struct Repository {
     pub busy: Option<Action>,
     pub show: bool,
     pub failed: bool,
-    pub lines: std::collections::VecDeque<String>,
+    pub lines: std::collections::VecDeque<git::Output>,
     pub scroll: ScrollHandle,
 }
 
 impl Repository {
-    fn append(&mut self, line: String) {
+    fn append(&mut self, line: impl Into<git::Output>) {
         if self.lines.len() >= 500 {
             self.lines.pop_front();
         }
-        self.lines.push_back(line.chars().take(2048).collect());
+        self.lines.push_back(line.into());
         self.scroll.scroll_to_bottom();
     }
 }

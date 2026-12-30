@@ -385,14 +385,22 @@ impl Launcher {
             if !started {
                 return;
             }
-            let status = rx
-                .recv()
-                .await
-                .ok()
-                .flatten()
-                .and_then(|v| v.code())
-                .map_or_else(|| "Closed".into(), |c| format!("{} {c}", tr("Exit code")));
-            let _ = owner.update_in(cx, |app, win, cx| app.finish_tab(id, status, win, cx));
+            let code = rx.recv().await.ok().flatten().and_then(|v| v.code());
+            let status =
+                code.map_or_else(|| "Closed".into(), |c| format!("{} {c}", tr("Exit code")));
+            let _ = owner.update_in(cx, |app, win, cx| {
+                if !app.workspace.hide_exit_codes
+                    && let Some(code) = code
+                    && let Some(console) = app
+                        .terminals
+                        .tabs
+                        .get(&id)
+                        .and_then(|tab| tab.console.as_ref())
+                {
+                    console.finish(code, cx);
+                }
+                app.finish_tab(id, status, win, cx)
+            });
         })
         .detach();
     }

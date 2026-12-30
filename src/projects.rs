@@ -31,6 +31,8 @@ pub struct Workspace {
     #[serde(default)]
     pub disable_autosave: bool,
     #[serde(default)]
+    pub hide_exit_codes: bool,
+    #[serde(default)]
     pub autosave_delay_ms: Option<u64>,
 }
 
@@ -70,6 +72,7 @@ impl Workspace {
                 language: preferences.language,
                 theme: preferences.theme,
                 disable_autosave: preferences.disable_autosave,
+                hide_exit_codes: preferences.hide_exit_codes,
                 autosave_delay_ms: preferences.autosave_delay_ms,
                 ..Default::default()
             };

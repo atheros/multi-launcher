@@ -645,6 +645,12 @@ impl Launcher {
                     return;
                 };
                 s.live = false;
+                if !app.workspace.hide_exit_codes
+                    && let Some(code) = status.and_then(|v| v.code())
+                    && let Some(console) = &s.console
+                {
+                    console.finish(code, cx);
+                }
                 s.status = match s.status.as_str() {
                     "Stopping" => "Stopped".into(),
                     "Killing" => "Killed".into(),

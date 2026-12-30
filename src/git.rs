@@ -236,13 +236,24 @@ fn redact(text: &str) -> String {
     CREDENTIALS.replace_all(text, "$1…@").trim().to_owned()
 }
 
-fn stream(reader: impl Read, tx: &async_channel::Sender<String>) -> std::io::Result<()> {
+pub enum Output {
+    Text(String),
+    Exit(i32),
+}
+
+impl From<String> for Output {
+    fn from(text: String) -> Self {
+        Self::Text(text.chars().take(2048).collect())
+    }
+}
+
+fn stream(reader: impl Read, tx: &async_channel::Sender<Output>) -> std::io::Result<()> {
     for line in BufReader::new(reader).split(b'\n') {
         let bytes = line?;
         let line = String::from_utf8_lossy(&bytes);
         // Git emits many intermediate progress frames separated by carriage returns.
         if let Some(last) = line.rsplit('\r').find(|s| !s.is_empty()) {
-            let _ = tx.send_blocking(redact(last));
+            let _ = tx.send_blocking(redact(last).into());
         }
     }
     Ok(())
@@ -258,7 +269,7 @@ pub fn run(
     repo: &Path,
     action: Action,
     expected: Option<&Summary>,
-    tx: &async_channel::Sender<String>,
+    tx: &async_channel::Sender<Output>,
 ) -> Result<Outcome> {
     if matches!(action, Action::Toggle(_) | Action::Commit { .. }) {
         let mut cmd = git(repo);
@@ -323,7 +334,11 @@ pub fn run(
                 cmd.args(["commit", "-m", message.trim()]);
                 execute(cmd, tx)?;
                 if push {
-                    let _ = tx.send_blocking(tr("Committed locally. Starting git push…").into());
+                    let _ = tx.send_blocking(
+                        tr("Committed locally. Starting git push…")
+                            .to_owned()
+                            .into(),
+                    );
                     if let Err(error) = remote(repo, Action::Push, expected, tx) {
                         return Ok(Outcome::PushFailed(error));
                     }
@@ -341,7 +356,7 @@ fn remote(
     repo: &Path,
     action: Action,
     expected: Option<&Summary>,
-    tx: &async_channel::Sender<String>,
+    tx: &async_channel::Sender<Output>,
 ) -> Result<()> {
     let mut cmd = git(repo);
     if std::env::var_os("GIT_SSH_COMMAND").is_none()
@@ -385,7 +400,7 @@ fn remote(
                 tr("Branch or upstream changed. Check the refreshed toolbar and retry.")
             );
         }
-        let _ = tx.send_blocking(format!("{branch} · {upstream}"));
+        let _ = tx.send_blocking(format!("{branch} · {upstream}").into());
         if action == Action::Pull {
             cmd.args([
                 "pull",
@@ -414,7 +429,7 @@ fn remote(
     execute(cmd, tx)
 }
 
-fn execute(mut cmd: std::process::Command, tx: &async_channel::Sender<String>) -> Result<()> {
+fn execute(mut cmd: std::process::Command, tx: &async_channel::Sender<Output>) -> Result<()> {
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -428,6 +443,9 @@ fn execute(mut cmd: std::process::Command, tx: &async_channel::Sender<String>) -
         let status = child.wait()?;
         out.join().unwrap()?;
         err?;
+        if let Some(code) = status.code() {
+            let _ = tx.send_blocking(Output::Exit(code));
+        }
         ensure!(status.success(), "Git {status}");
         Ok(())
     })
