@@ -6,4 +6,4 @@
 - [x] Show all files and folders in the Files browser, including those ignored by Git. Use WebStorm-style colors for added, modified, and ignored files, and keep the default text color for unchanged files.
 - [x] Add zZz icon to projects instead of square, when nothing is running there.
 - [x] In the projects view and scripts view and toolbar of the project, we could mark where we can find failed runs with a red dot near the icon. Clear it when user sees the content of the console. Green dot could be visible on the toolbar icons if there is something running.
-- [ ] Add markdown preview, with a switch in the toolbar (between preview and edit). See best option for our UI kit.
+- [x] Add markdown preview, with a switch in the toolbar (between preview and edit). See best option for our UI kit.

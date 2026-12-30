@@ -1,4 +1,5 @@
 mod image_view;
+mod markdown;
 mod profile_form;
 mod settings;
 mod setup;

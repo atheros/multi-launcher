@@ -788,6 +788,11 @@ impl Launcher {
             };
             return col().size_full().child(header).child(body);
         };
+        let markdown = markdown::supported(&path);
+        let reviewing = doc.review.as_ref().is_some_and(|r| r.page != Page::Editor);
+        if markdown && !reviewing {
+            header = header.child(markdown::switch(doc.markdown.is_some(), cx));
+        }
         if doc.dirty || doc.review.is_some() || doc.error.is_some() || doc.saving {
             let dirty = doc.dirty;
             let (status, color) = if doc.review.is_some() {
@@ -801,7 +806,6 @@ impl Launcher {
             } else {
                 (tr("Modified"), DIRTY)
             };
-            let reviewing = doc.review.as_ref().is_some_and(|r| r.page != Page::Editor);
             header = header
                 .when(!reviewing, |el| {
                     el.child(muted(status).text_color(rgb(color)))
@@ -892,14 +896,23 @@ impl Launcher {
                         .child(err),
                 )
             })
-            .child(
-                div().flex_1().min_h_0().overflow_hidden().child(
-                    Editor::new(&doc.editor)
-                        .bordered(false)
-                        .size_full()
-                        .h(relative(1.)),
-                ),
-            )
+            .child({
+                let body = div().flex_1().min_h_0().overflow_hidden();
+                if let Some(state) = &doc.markdown {
+                    body.p_4().child(markdown::view(
+                        state,
+                        self.repo().unwrap(),
+                        ex.file.as_deref().unwrap(),
+                    ))
+                } else {
+                    body.child(
+                        Editor::new(&doc.editor)
+                            .bordered(false)
+                            .size_full()
+                            .h(relative(1.)),
+                    )
+                }
+            })
     }
 
     fn change_view(&self, cx: &mut Context<Self>) -> Div {

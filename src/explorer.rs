@@ -26,6 +26,7 @@ pub enum Mode {
 
 pub struct Document {
     pub editor: Entity<EditorState>,
+    pub markdown: Option<Entity<gpui_component::text::TextViewState>>,
     repo: PathBuf,
     original: String,
     saved: gpui_component::input::Rope,
@@ -503,6 +504,7 @@ impl Launcher {
                 // Dropping the previous job cancels its timer or pending delivery.
                 // Workers can only produce a temporary file, never install it.
                 doc.cancel_pending_save();
+                doc.markdown = None;
                 doc.dirty = editor.read(cx).text() != &doc.saved;
                 doc.error = None;
                 // An older proposal must never replace a newer draft.
@@ -517,6 +519,7 @@ impl Launcher {
         self.explorer.documents.insert(
             path,
             Document {
+                markdown: None,
                 repo: self.repo().unwrap().clone(),
                 saved: editor.read(cx).text().clone(),
                 job: None,
