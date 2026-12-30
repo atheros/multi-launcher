@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 #[derive(Default)]
 pub struct Repository {
+    pub remotes: Vec<(String, String)>,
     pub summary: Option<Arc<git::Summary>>,
     pub draft: Option<Entity<TextareaState>>,
     pub collapsed: [bool; 2],
@@ -82,8 +83,8 @@ impl Launcher {
         self.detail_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(delay).await;
             let path = repo.clone();
-            let result = cx
-                .background_spawn(async move { git::summary(&path) })
+            let (result, remotes) = cx
+                .background_spawn(async move { (git::summary(&path), projects::remotes(&path)) })
                 .await;
             let _ = this.update(cx, |app, cx| {
                 app.detail_task = None;
@@ -91,6 +92,7 @@ impl Launcher {
                     return;
                 }
                 let state = app.repositories.entry(repo.clone()).or_default();
+                state.remotes = remotes;
                 match result {
                     Ok(summary) => {
                         app.git.insert(repo, Some(summary.dirty()));

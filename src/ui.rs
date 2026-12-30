@@ -210,7 +210,7 @@ fn expand_slot(folder: bool, expanded: bool) -> Div {
     })
 }
 
-fn copy_item(label: &'static str, value: String) -> PopupMenuItem {
+fn copy_item(label: impl Into<SharedString>, value: String) -> PopupMenuItem {
     PopupMenuItem::new(label)
         .icon(IconName::Copy)
         .on_click(move |_, _, cx| {
@@ -1352,6 +1352,48 @@ impl Launcher {
             .get(path)
             .map(|node| node.label.clone())
             .unwrap_or_else(|| projects::name(path));
+        let folder = path.clone();
+        let remotes = self
+            .repo()
+            .and_then(|r| self.repositories.get(r))
+            .map(|r| r.remotes.clone())
+            .unwrap_or_default();
+        let actions = Button::new("project-actions")
+            .ghost()
+            .small()
+            .icon(IconName::Ellipsis)
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, win, cx| {
+                let target = folder.clone();
+                let mut menu = menu.item(
+                    PopupMenuItem::new(tr(menus::OPEN_FOLDER))
+                        .icon(IconName::FolderOpen)
+                        .on_click(move |_, _, cx| cx.open_with_system(&target)),
+                );
+                if let Some(url) = projects::origin_github(&remotes) {
+                    menu = menu.item(
+                        PopupMenuItem::new(tr("Open on GitHub"))
+                            .icon(IconName::Github)
+                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                    );
+                }
+                menu = menu
+                    .separator()
+                    .item(copy_item(tr("Copy Path"), folder.display().to_string()));
+                let title = tr("Copy Git Remote");
+                match remotes.as_slice() {
+                    [] => menu,
+                    [(_, url)] => menu.item(copy_item(title, url.clone())),
+                    _ => {
+                        let choices = remotes.clone();
+                        menu.submenu(title, win, cx, move |mut sub, _, _| {
+                            for (name, url) in &choices {
+                                sub = sub.item(copy_item(name.clone(), url.clone()));
+                            }
+                            sub
+                        })
+                    }
+                }
+            });
         let title = bar()
             .h(px(57.))
             .bg(rgb(PANEL))
@@ -1363,7 +1405,12 @@ impl Launcher {
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_size(px(16.)),
                     )
-                    .child(muted(path.display().to_string())),
+                    .child(
+                        row()
+                            .gap_1()
+                            .child(muted(path.display().to_string()))
+                            .child(actions),
+                    ),
             )
             .child(
                 icon_button("pin", glyph, action, if active { BLUE } else { MUTED }).on_click(

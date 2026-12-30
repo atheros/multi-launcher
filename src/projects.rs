@@ -368,24 +368,60 @@ fn github_url(remote: &str) -> Option<String> {
     Some(format!("https://github.com/{owner}/{repo}"))
 }
 
-pub fn github(path: &Path) -> Option<String> {
-    let out = git(path)
-        .args(["config", "--local", "--get-regexp", r"^remote\..*\.url$"])
+pub fn remotes(path: &Path) -> Vec<(String, String)> {
+    let Ok(out) = git(path)
+        .args([
+            "config",
+            "--local",
+            "--null",
+            "--get-regexp",
+            r"^remote\..*\.url$",
+        ])
         .output()
-        .ok()?;
-    let mut fallback = None;
-    for line in String::from_utf8_lossy(&out.stdout).lines() {
-        let Some((key, value)) = line.split_once(' ') else {
+    else {
+        return vec![];
+    };
+    parse_remotes(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn parse_remotes(config: &str) -> Vec<(String, String)> {
+    let mut urls = std::collections::BTreeMap::new();
+    for entry in config.split('\0') {
+        let Some((key, value)) = entry.split_once('\n') else {
             continue;
         };
-        if let Some(url) = github_url(value) {
-            if key == "remote.origin.url" {
-                return Some(url);
-            }
-            fallback.get_or_insert(url);
+        let Some(name) = key
+            .strip_prefix("remote.")
+            .and_then(|s| s.strip_suffix(".url"))
+        else {
+            continue;
+        };
+        if value.is_empty() || value.contains(char::is_control) {
+            continue;
         }
+        // Don't put embedded HTTP credentials on the clipboard.
+        let mut url = value.to_owned();
+        if let Some((scheme, rest)) = value.split_once("://")
+            && matches!(scheme, "http" | "https")
+            && let Some((host, path)) = rest.split_once('/')
+            && let Some((_, host)) = host.rsplit_once('@')
+        {
+            url = format!("{scheme}://{host}/{path}");
+        }
+        urls.entry(name.to_owned()).or_insert(url);
     }
-    fallback
+    urls.into_iter().collect()
+}
+
+pub fn github(path: &Path) -> Option<String> {
+    let urls = remotes(path);
+    origin_github(&urls).or_else(|| urls.iter().find_map(|(_, url)| github_url(url)))
+}
+
+pub fn origin_github(urls: &[(String, String)]) -> Option<String> {
+    urls.iter()
+        .find(|(name, _)| name == "origin")
+        .and_then(|(_, url)| github_url(url))
 }
 
 #[cfg(test)]
@@ -463,6 +499,27 @@ mod tests {
         );
         fs::write(found[2].path.join("package.json"), "{}").unwrap();
         assert_eq!(crate::package::load(&found[2].path).unwrap().tasks.len(), 1);
+    }
+
+    #[test]
+    fn copy_remotes_by_name_without_web_credentials() {
+        let urls = parse_remotes(
+            "remote.up.stream.url\ngit@github.com:x/y.git\0remote.origin.url\nhttps://me:secret@example.com/a.git\0remote.origin.url\nother\0",
+        );
+        assert_eq!(
+            urls,
+            vec![
+                ("origin".into(), "https://example.com/a.git".into()),
+                ("up.stream".into(), "git@github.com:x/y.git".into())
+            ]
+        );
+        assert_eq!(origin_github(&urls), None);
+        assert!(
+            origin_github(&parse_remotes(
+                "remote.origin.url\ngit@github.com:x/y.git\0"
+            ))
+            .is_some()
+        );
     }
 
     #[test]
