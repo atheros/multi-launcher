@@ -480,9 +480,9 @@ impl Launcher {
             } else if node.repo.is_some() {
                 line = line.child(hint_icon(
                     "live",
-                    "square",
-                    DIM,
-                    13.,
+                    "zzz",
+                    MUTED,
+                    16.,
                     tr("Idle · No scripts running"),
                 ));
             }

@@ -26,6 +26,9 @@ impl AssetSource for LauncherAssets {
         if path == "icons/npm.svg" {
             return Ok(Some(Cow::Borrowed(include_bytes!("../assets/npm.svg"))));
         }
+        if path == "icons/zzz.svg" {
+            return Ok(Some(Cow::Borrowed(include_bytes!("../assets/zzz.svg"))));
+        }
         if let Some(svg) = WorkspaceIcons.load(path)? {
             return Ok(Some(svg));
         }
@@ -51,6 +54,7 @@ mod tests {
         for name in [
             "square-terminal",
             "npm",
+            "zzz",
             "file-play",
             "files",
             "git-compare",

@@ -4,6 +4,6 @@
 - [x] Next to the path in the project toolbar, there should be a "..." button that opens a dropdown with: open folder (in system file manager), open github (if remote has github origin), copy path, copy git remote (if multiple, show submenu which remote to copy)
 - [x] In the Projects → All tree view (and other views, if needed), sort folders and Git repositories together alphabetically by name (case-insensitive) within each parent directory (git repos are still folders after all).
 - [x] Show all files and folders in the Files browser, including those ignored by Git. Use WebStorm-style colors for added, modified, and ignored files, and keep the default text color for unchanged files.
-- [ ] Add zZz icon to projects instead of square, when nothing is running there.
+- [x] Add zZz icon to projects instead of square, when nothing is running there.
 - [ ] In the projects view and scripts view and toolbar of the project, we could mark where we can find failed runs with a red dot near the icon. Clear it when user sees the content of the console. Green dot could be visible on the toolbar icons if there is something running.
 - [ ] Add markdown preview, with a switch in the toolbar (between preview and edit). See best option for our UI kit.
