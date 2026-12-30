@@ -7,6 +7,7 @@ mod i18n;
 use i18n::tr;
 mod menus;
 mod navigation;
+mod package;
 mod profile_edit;
 mod profiles;
 mod projects;
@@ -42,6 +43,7 @@ struct Session {
     live: bool,
     restart: bool,
     command: String,
+    manager: &'static str,
 }
 
 struct Launcher {
@@ -61,7 +63,7 @@ struct Launcher {
     repositories: HashMap<PathBuf, git_panel::Repository>,
     detail_task: Option<Task<()>>,
     scripts_task: Option<Task<()>>,
-    script_cache: HashMap<PathBuf, Vec<(String, String)>>,
+    script_cache: HashMap<PathBuf, package::Package>,
     launching: HashSet<Key>,
     github: HashMap<PathBuf, String>,
     nav: navigation::Navigation,
@@ -71,8 +73,8 @@ struct Launcher {
     tree_tabs: HashSet<Filter>,
     expanded: HashSet<PathBuf>,
     selected: Option<PathBuf>,
-    scripts: Vec<(String, String)>,
-    script: Option<String>,
+    scripts: Vec<(package::Task, String)>,
+    script: Option<package::Task>,
     sessions: HashMap<Key, Session>,
     quit_dialog: Option<DialogId>,
     quitting: bool,
@@ -410,7 +412,12 @@ impl Launcher {
             self.change_project(Some(path.clone()), cx);
             self.terminals.profiles = Default::default();
             self.script = None;
-            self.scripts = self.script_cache.get(&path).cloned().unwrap_or_default();
+            self.scripts = self
+                .script_cache
+                .get(&path)
+                .cloned()
+                .unwrap_or_default()
+                .tasks;
             self.sync_scripts(&path);
         }
         self.refresh_git(Duration::from_millis(200), cx);
@@ -418,20 +425,21 @@ impl Launcher {
         self.scripts_task = Some(cx.spawn(async move |this, cx| {
             let dir = path.clone();
             let (result, profiles) = cx
-                .background_spawn(async move {
-                    (projects::scripts(&dir), profiles::Profiles::load(&dir))
-                })
+                .background_spawn(
+                    async move { (package::load(&dir), profiles::Profiles::load(&dir)) },
+                )
                 .await;
             let _ = this.update(cx, |app, cx| {
                 if app.selected.as_ref() != Some(&path) {
                     return;
                 }
                 app.terminals.profiles = profiles;
-                app.scripts = result.unwrap_or_else(|e| {
+                let package = result.unwrap_or_else(|e| {
                     app.notice = format!("package.json · {e}");
-                    vec![]
+                    Default::default()
                 });
-                app.script_cache.insert(path.clone(), app.scripts.clone());
+                app.scripts = package.tasks.clone();
+                app.script_cache.insert(path.clone(), package);
                 app.sync_scripts(&path);
                 app.scripts_task = None;
                 cx.notify();
@@ -446,6 +454,8 @@ impl Launcher {
                 self.scripts.push((key.1.clone(), s.command.clone()));
             }
         }
+        self.scripts
+            .sort_by_key(|(task, _)| *task == package::Task::Install);
         if !self
             .scripts
             .iter()
@@ -459,7 +469,11 @@ impl Launcher {
                         .get(&Key(path.clone(), n.clone()))
                         .is_some_and(|s| s.live)
                 })
-                .or_else(|| self.scripts.iter().find(|(n, _)| n == "dev"))
+                .or_else(|| {
+                    self.scripts
+                        .iter()
+                        .find(|(n, _)| matches!(n, package::Task::Script(s) if s == "dev"))
+                })
                 .or_else(|| self.scripts.first())
                 .map(|(n, _)| n.clone());
         }
@@ -523,10 +537,9 @@ impl Launcher {
             let target = key.clone();
             let command = cx
                 .background_spawn(async move {
-                    projects::scripts(&target.0)
-                        .ok()?
-                        .into_iter()
-                        .find(|s| s.0 == target.1)
+                    let package = package::load(&target.0).ok()?;
+                    let (_, command) = package.tasks.into_iter().find(|s| s.0 == target.1)?;
+                    Some((package.manager, command))
                 })
                 .await;
             let _ = this.update_in(cx, |app, win, cx| {
@@ -534,8 +547,8 @@ impl Launcher {
                 if app.quitting {
                     return;
                 }
-                if let Some((_, cmd)) = command {
-                    app.launch(key, cmd, win, cx);
+                if let Some((manager, cmd)) = command {
+                    app.launch(key, manager, cmd, win, cx);
                     if app.quit_dialog.is_some() {
                         win.refresh();
                     }
@@ -549,8 +562,15 @@ impl Launcher {
         .detach();
     }
 
-    fn launch(&mut self, key: Key, command: String, window: &mut Window, cx: &mut Context<Self>) {
-        let (task, rx) = match runner::launch(&key, window, cx) {
+    fn launch(
+        &mut self,
+        key: Key,
+        manager: &'static str,
+        command: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (task, rx) = match runner::launch(&key, manager, window, cx) {
             Ok(pair) => pair,
             Err(e) => {
                 self.notice = e.to_string();
@@ -573,6 +593,7 @@ impl Launcher {
                 live: true,
                 restart: false,
                 command,
+                manager,
             },
         );
         self.rebuild(cx);
@@ -811,12 +832,15 @@ fn install_dock_quit() -> async_channel::Receiver<()> {
 
 fn main() {
     #[cfg(windows)]
-    if std::env::args().nth(1).as_deref() == Some("--npm") {
-        let code =
-            runner::run_child(&std::env::args().nth(2).unwrap_or_default()).unwrap_or_else(|e| {
-                eprintln!("{e}");
-                1
-            });
+    if std::env::args().nth(1).as_deref() == Some("--package") {
+        let code = runner::run_child(
+            &std::env::args().nth(2).unwrap_or_default(),
+            std::env::args().nth(3),
+        )
+        .unwrap_or_else(|e| {
+            eprintln!("{e}");
+            1
+        });
         std::process::exit(code);
     }
     #[cfg(windows)]

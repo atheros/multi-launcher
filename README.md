@@ -1,9 +1,15 @@
 # Multi-Launcher
 
-Run npm scripts across Git repositories, open project terminals, edit files and review changes in one native desktop app. Switch projects while scripts keep running.
+Run package scripts across Git repositories, open project terminals, edit files and review changes in one native desktop app. Switch projects while scripts keep running.
 
 The perfect companion for local, multi-project, agentic development workflow. 
 
+
+## Package scripts
+
+Use **Install dependencies** below the package scripts to run the manager's install command. The launcher checks each directory up to the repository root for `packageManager`, then package manager files such as lockfiles. It uses npm by default. Install npm, pnpm, Bun or the appropriate Yarn launcher (Classic or modern) on your PATH. Version selection for Yarn uses your existing launcher and project configuration.
+
+Both installs and runs honor `.nvmrc` when nvm is installed. On macOS and Linux the launcher uses `nvm.sh` from `NVM_DIR` or `~/.nvm`. On Windows it selects the highest installed numeric match under `NVM_HOME` for that process only. Install the requested Node version beforehand. Only run installs and scripts in projects you trust.
 
 ## Run from source
 

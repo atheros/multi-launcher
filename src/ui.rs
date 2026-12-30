@@ -743,7 +743,13 @@ impl Launcher {
             .child(
                 bar()
                     .child(text(tr("Scripts")).font_weight(FontWeight::SEMIBOLD))
-                    .child(muted(self.scripts.len().to_string()))
+                    .child(muted(
+                        self.scripts
+                            .iter()
+                            .filter(|(task, _)| *task != package::Task::Install)
+                            .count()
+                            .to_string(),
+                    ))
                     .child(div().flex_1())
                     .child(
                         icon_button("reload", "refresh-cw", tr("Refresh Scripts"), MUTED).on_click(
@@ -783,6 +789,8 @@ impl Launcher {
                                 let active = self.key().as_ref() == Some(&key);
                                 let target = key.clone();
                                 let definition = command.clone();
+                                let run = self.run_command(&key);
+                                let install = key.1 == package::Task::Install;
                                 let owner = cx.weak_entity();
                                 let ready =
                                     self.sessions.get(&key).is_some_and(|s| s.console.is_some());
@@ -799,9 +807,17 @@ impl Launcher {
                                         col()
                                             .flex_1()
                                             .gap_1()
-                                            .child(row().when(live, |s| s.child(dot(RUN))).child(
-                                                text(name.clone()).font_weight(FontWeight::MEDIUM),
-                                            ))
+                                            .child(
+                                                row()
+                                                    .when(install, |r| {
+                                                        r.child(icon("npm", RED).size(px(22.)))
+                                                    })
+                                                    .when(live, |s| s.child(dot(RUN)))
+                                                    .child(
+                                                        text(name.to_string())
+                                                            .font_weight(FontWeight::MEDIUM),
+                                                    ),
+                                            )
                                             .child(muted(command.clone())),
                                     )
                                     .child(
@@ -859,14 +875,13 @@ impl Launcher {
                                             ))
                                             .item(action(tr("Stop"), Command::Stop, !live))
                                             .separator()
-                                            .item(copy_item(
-                                                tr("Copy Run Command"),
-                                                format!("npm run {}", target.1),
-                                            ))
-                                            .item(copy_item(
-                                                tr("Copy Script Definition"),
-                                                definition.clone(),
-                                            ))
+                                            .item(copy_item(tr("Copy Run Command"), run.clone()))
+                                            .when(!install, |menu| {
+                                                menu.item(copy_item(
+                                                    tr("Copy Script Definition"),
+                                                    definition.clone(),
+                                                ))
+                                            })
                                             .separator()
                                             .item(
                                                 action(
@@ -934,6 +949,16 @@ impl Launcher {
                     }),
             )
     }
+    fn run_command(&self, key: &Key) -> String {
+        let manager = self
+            .sessions
+            .get(key)
+            .map(|s| s.manager)
+            .or_else(|| self.script_cache.get(&key.0).map(|p| p.manager))
+            .unwrap_or("npm");
+        key.1.command(manager)
+    }
+
     fn console(&self, cx: &mut Context<Self>) -> Div {
         if let Some(repo) = self.repo()
             && let Some(state) = self.repositories.get(repo).filter(|s| s.show)
@@ -952,7 +977,7 @@ impl Launcher {
         };
         let session = self.sessions.get(&key);
         let live = session.is_some_and(|s| s.live);
-        let cmd = format!("npm run {}", key.1);
+        let cmd = self.run_command(&key);
         let mut controls = bar()
             .child(icon("square-terminal", MUTED))
             .child(text(cmd.clone()).flex_1().font_weight(FontWeight::MEDIUM))
@@ -1034,14 +1059,23 @@ impl Launcher {
                     )
                     .child(muted(command))
                     .child(
-                        button("run", "play", tr("Run Script"), ON_BLUE)
-                            .bg(rgb(BLUE))
-                            .px_4()
-                            .h(px(34.))
-                            .mt_2()
-                            .on_click(
-                                cx.listener(move |app, _, win, cx| app.start(key.clone(), win, cx)),
-                            ),
+                        button(
+                            "run",
+                            "play",
+                            if key.1 == package::Task::Install {
+                                tr("Install dependencies")
+                            } else {
+                                tr("Run Script")
+                            },
+                            ON_BLUE,
+                        )
+                        .bg(rgb(BLUE))
+                        .px_4()
+                        .h(px(34.))
+                        .mt_2()
+                        .on_click(
+                            cx.listener(move |app, _, win, cx| app.start(key.clone(), win, cx)),
+                        ),
                     ),
             );
         }
@@ -1640,7 +1674,7 @@ impl Launcher {
                 .overflow_y_scrollbar()
                 .children(keys.iter().enumerate().map(|(i, key)| {
                     let path = key.0.display().to_string();
-                    let command = format!("npm run {}", key.1);
+                    let command = launcher.read(cx).run_command(key);
                     col()
                         .id(("quit-script", i))
                         .h(px(54.))

@@ -121,21 +121,6 @@ pub fn name(path: &Path) -> String {
         .into_owned()
 }
 
-pub fn scripts(dir: &Path) -> anyhow::Result<Vec<(String, String)>> {
-    let path = dir.join("package.json");
-    if !path.exists() {
-        return Ok(vec![]);
-    }
-    let content = fs::read_to_string(path)?;
-    let package: serde_json::Value = serde_json::from_str(content.trim_start_matches('\u{feff}'))?;
-    Ok(package["scripts"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
-        .collect())
-}
-
 #[derive(Default)]
 pub struct Scan {
     pub roots: Vec<PathBuf>,
@@ -467,9 +452,14 @@ mod tests {
             found.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
             ["child", "repo", "repo:web"]
         );
-        assert_eq!(scripts(&found[2].path).unwrap()[0].0, "dev");
+        assert_eq!(
+            crate::package::load(&found[2].path).unwrap().tasks[0]
+                .0
+                .to_string(),
+            "dev"
+        );
         fs::write(found[2].path.join("package.json"), "{}").unwrap();
-        assert!(scripts(&found[2].path).unwrap().is_empty());
+        assert_eq!(crate::package::load(&found[2].path).unwrap().tasks.len(), 1);
     }
 
     #[test]

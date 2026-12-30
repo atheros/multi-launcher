@@ -23,6 +23,9 @@ pub struct LauncherAssets;
 
 impl AssetSource for LauncherAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path == "icons/npm.svg" {
+            return Ok(Some(Cow::Borrowed(include_bytes!("../assets/npm.svg"))));
+        }
         if let Some(svg) = WorkspaceIcons.load(path)? {
             return Ok(Some(svg));
         }
@@ -47,6 +50,7 @@ mod tests {
         let renderer = SvgRenderer::new(Arc::new(LauncherAssets));
         for name in [
             "square-terminal",
+            "npm",
             "file-play",
             "files",
             "git-compare",

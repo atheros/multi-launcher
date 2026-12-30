@@ -873,7 +873,9 @@ mod tests {
         assert!(!idle.items[0].is_disabled());
         assert!(idle.items[2].is_disabled() && idle.items[5].is_disabled());
         for path in ["one/site", "two/site"] {
-            state.running.push(Key(path.into(), "dev".into()));
+            state
+                .running
+                .push(Key(path.into(), crate::package::Task::Script("dev".into())));
         }
         let other = run(&state);
         assert!(!other.items[0].is_disabled() && !other.items[5].is_disabled());
