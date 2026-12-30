@@ -71,14 +71,7 @@ impl Navigation {
             }
         }
         let mut paths = nodes.keys().cloned().collect::<Vec<_>>();
-        paths.sort_by_cached_key(|path| {
-            let node = &nodes[path];
-            (
-                node.kind != Kind::Folder,
-                node.label.to_lowercase(),
-                path.clone(),
-            )
-        });
+        paths.sort_by_cached_key(|path| (nodes[path].label.to_lowercase(), path.clone()));
         for path in paths {
             if let Some(parent) = path.parent().and_then(|p| nodes.get_mut(p)) {
                 parent.children.push(path);
@@ -154,6 +147,20 @@ impl Navigation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn folders_and_repositories_share_one_alphabetical_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for rel in ["alpha/.git", "Beta", "gamma/.git", "Zoo"] {
+            std::fs::create_dir_all(root.join(rel)).unwrap();
+        }
+        let nav = Navigation::from_scan(&projects::discover(vec![root.to_owned()]));
+        assert_eq!(
+            nav.nodes[root].children,
+            ["alpha", "Beta", "gamma", "Zoo"].map(|name| root.join(name))
+        );
+    }
+
     #[test]
     fn folders_and_filtered_ancestors() {
         let dir = tempfile::tempdir().unwrap();
