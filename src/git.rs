@@ -2,14 +2,23 @@ use crate::projects::git;
 use crate::tr;
 use anyhow::{Result, ensure};
 use std::{
+    collections::HashMap,
     io::{BufRead, BufReader, Read, Write},
     path::Path,
     process::Stdio,
     sync::LazyLock,
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileStatus {
+    Added,
+    Modified,
+    Ignored,
+}
+
 #[derive(Default, Debug)]
 pub struct Summary {
+    file_status: HashMap<String, FileStatus>,
     pub changes: Vec<Change>,
     // Raw porcelain records include the staged blob IDs, even for partial staging.
     index: Vec<Vec<u8>>,
@@ -28,6 +37,18 @@ pub struct Summary {
 }
 
 impl Summary {
+    pub fn file_status(&self, path: &str) -> Option<FileStatus> {
+        self.file_status.get(path).copied().or_else(|| {
+            // Git reports a matching ignored directory once for its entire subtree.
+            path.match_indices('/').find_map(|(i, _)| {
+                self.file_status
+                    .get(&path[..=i])
+                    .copied()
+                    .filter(|s| *s == FileStatus::Ignored)
+            })
+        })
+    }
+
     pub fn dirty(&self) -> bool {
         self.added + self.modified + self.deleted != 0
     }
@@ -73,21 +94,26 @@ fn read(repo: &Path, args: &[&str]) -> Result<Vec<u8>> {
 }
 
 pub fn summary(repo: &Path) -> Result<Summary> {
-    status(repo, true)
+    status(repo, true, false)
 }
 
-fn status(repo: &Path, totals: bool) -> Result<Summary> {
-    let bytes = read(
-        repo,
-        &[
-            "status",
-            "--porcelain=v2",
-            "--branch",
-            "--ahead-behind",
-            "-z",
-            "-uall",
-        ],
-    )?;
+pub fn file_summary(repo: &Path) -> Result<Summary> {
+    status(repo, true, true)
+}
+
+fn status(repo: &Path, totals: bool, files: bool) -> Result<Summary> {
+    let mut args = vec![
+        "status",
+        "--porcelain=v2",
+        "--branch",
+        "--ahead-behind",
+        "-z",
+        "-uall",
+    ];
+    if files {
+        args.push("--ignored=matching");
+    }
+    let bytes = read(repo, &args)?;
     let mut result = Summary::default();
     let mut initial = false;
     let mut budget = 16 * 1024 * 1024;
@@ -109,6 +135,12 @@ fn status(repo: &Path, totals: bool) -> Result<Summary> {
                 }
             } else if header == "branch.oid (initial)" {
                 initial = true;
+            }
+        } else if let Some(path) = field.strip_prefix(b"! ") {
+            if let Ok(path) = std::str::from_utf8(path) {
+                result
+                    .file_status
+                    .insert(path.to_owned(), FileStatus::Ignored);
             }
         } else if let Some(path) = field.strip_prefix(b"? ") {
             result.added += 1;
@@ -201,6 +233,17 @@ fn status(repo: &Path, totals: bool) -> Result<Summary> {
             }
         }
     }
+    if files {
+        for change in &result.changes {
+            let state = result
+                .file_status
+                .entry(change.path.clone())
+                .or_insert(FileStatus::Modified);
+            if matches!(change.kind, '?' | 'A' | 'C') {
+                *state = FileStatus::Added;
+            }
+        }
+    }
     result.changes.sort_by(|a, b| {
         (a.kind == '?', &a.path, !a.staged).cmp(&(b.kind == '?', &b.path, !b.staged))
     });
@@ -273,7 +316,7 @@ pub fn run(
 ) -> Result<Outcome> {
     if matches!(action, Action::Toggle(_) | Action::Commit { .. }) {
         let mut cmd = git(repo);
-        let current = status(repo, false)?;
+        let current = status(repo, false, false)?;
         ensure!(
             expected.is_some_and(|s| s.index == current.index),
             tr("The branch or index changed. Review the refreshed list and retry.")
@@ -477,27 +520,6 @@ impl Summary {
     }
 }
 
-pub fn files(repo: &Path) -> Result<Vec<String>> {
-    let bytes = read(
-        repo,
-        &[
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-        ],
-    )?;
-    let mut files = bytes
-        .split(|&b| b == 0)
-        .filter(|s| !s.is_empty())
-        .filter_map(|s| std::str::from_utf8(s).ok().map(str::to_owned))
-        .collect::<Vec<_>>();
-    files.sort_unstable();
-    files.dedup();
-    Ok(files)
-}
-
 pub fn patch(repo: &Path, change: &Change) -> Result<String> {
     let mut cmd = git(repo);
     cmd.args([
@@ -621,11 +643,19 @@ mod tests {
         exec(repo, &["init", "-b", "main"]);
         commit(repo, "old name", "source\n");
         exec(repo, &["mv", "old name", "new [1]"]);
-        fs::write(repo.join(".gitignore"), "skip\n").unwrap();
         fs::write(repo.join("skip"), "ignored").unwrap();
         fs::write(repo.join("new 1"), "untracked").unwrap();
-        assert_eq!(files(repo).unwrap(), vec![".gitignore", "new 1", "new [1]"]);
-        let s = summary(repo).unwrap();
+        fs::create_dir(repo.join("cache")).unwrap();
+        fs::write(repo.join("cache/ignored"), "x").unwrap();
+        fs::write(repo.join(".gitignore"), "skip\ncache/\n").unwrap();
+        let s = file_summary(repo).unwrap();
+        assert_eq!(s.file_status("skip"), Some(FileStatus::Ignored));
+        assert_eq!(s.file_status("cache/ignored"), Some(FileStatus::Ignored));
+        assert_eq!(s.file_status("new 1"), Some(FileStatus::Added));
+        assert_eq!(s.file_status("new [1]"), Some(FileStatus::Modified));
+        assert_eq!(s.changes, summary(repo).unwrap().changes);
+        assert_eq!(s.file_status(".gitignore"), Some(FileStatus::Added));
+        assert_eq!(s.file_status("cache2/clean"), None);
         let change = s.changes.iter().find(|c| c.staged).unwrap();
         assert_eq!(change.original.as_deref(), Some("old name"));
         assert_eq!(change.path, "new [1]");

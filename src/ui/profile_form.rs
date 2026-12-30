@@ -65,6 +65,7 @@ impl Launcher {
                                     {
                                         app.switch_mode(Mode::Files, cx);
                                         app.load_file(name, cx);
+                                        app.reveal_file(cx);
                                     }
                                 });
                             },

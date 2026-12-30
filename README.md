@@ -39,7 +39,7 @@ Reopen **Help → Setup Wizard** to revisit the walkthrough or update your langu
 
 ## Files and Git
 
-**Files** lists tracked and non-ignored untracked files across the repository. Select a PNG, JPEG, GIF, BMP, WebP or ICO file for a read-only preview. Use the toolbar to fit the image or view it at 1:1, scroll or pinch to zoom, and drag to pan. Enable **Nearest neighbour** to inspect individual pixels. Images are limited to 32 MiB on disk, 8192 pixels per side, 128 MiB of decoded frames and 512 frames.
+**Files** shows the repository’s files and folders, including hidden, empty and Git-ignored entries. Folders load as you expand them. Added and untracked files are green, modified files are blue and ignored entries are gray. Unchanged files use the default text color. Select a PNG, JPEG, GIF, BMP, WebP or ICO file for a read-only preview. Use the toolbar to fit the image or view it at 1:1, scroll or pinch to zoom, and drag to pan. Enable **Nearest neighbour** to inspect individual pixels. Images are limited to 32 MiB on disk, 8192 pixels per side, 128 MiB of decoded frames and 512 frames.
 
 For other binary files, use **Open with default app**. When the system reports no association or flags the file as executable, use the file manager shortcut instead.
 

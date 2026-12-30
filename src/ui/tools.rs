@@ -199,8 +199,14 @@ impl Launcher {
             } else {
                 "file-code"
             };
+            let mut status = None;
             let dirty = owner.upgrade().is_some_and(|owner| {
                 let app = owner.read(cx);
+                status = app
+                    .repo()
+                    .and_then(|r| app.repositories.get(r))
+                    .and_then(|state| state.summary.as_ref())
+                    .and_then(|s| s.file_status(item.id.as_ref() as &str));
                 app.repo()
                     .and_then(|r| {
                         app.explorer
@@ -215,7 +221,18 @@ impl Launcher {
                 .gap_1()
                 .child(expand_slot(folder, entry.is_expanded()))
                 .child(icon(glyph, if folder || selected { BLUE } else { MUTED }))
-                .child(text(item.label.clone()).text_size(px(13.)).flex_1())
+                .child(
+                    text(item.label.clone())
+                        .text_size(px(13.))
+                        .flex_1()
+                        .when_some(status, |s, status| {
+                            s.text_color(rgb(match status {
+                                git::FileStatus::Added => GREEN,
+                                git::FileStatus::Modified => BLUE,
+                                git::FileStatus::Ignored => MUTED,
+                            }))
+                        }),
+                )
                 .when(dirty, |s| s.child(dot(DIRTY)))
                 .id("file-name")
                 .tooltip(project_tip(item.id.to_string()));

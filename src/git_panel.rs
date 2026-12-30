@@ -80,11 +80,19 @@ impl Launcher {
         {
             return;
         }
+        let files = self.explorer.mode == Mode::Files;
         self.detail_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(delay).await;
             let path = repo.clone();
             let (result, remotes) = cx
-                .background_spawn(async move { (git::summary(&path), projects::remotes(&path)) })
+                .background_spawn(async move {
+                    let summary = if files {
+                        git::file_summary(&path)
+                    } else {
+                        git::summary(&path)
+                    };
+                    (summary, projects::remotes(&path))
+                })
                 .await;
             let _ = this.update(cx, |app, cx| {
                 app.detail_task = None;

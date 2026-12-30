@@ -48,6 +48,7 @@ pub struct Explorer {
     pub mode: Mode,
     project_modes: HashMap<PathBuf, Mode>,
     pub tree: Entity<TreeState>,
+    expanded: HashSet<String>,
     pub files_task: Option<Task<()>>,
     pub files_error: Option<String>,
     pub file: Option<String>,
@@ -65,6 +66,16 @@ pub struct Explorer {
 impl Explorer {
     pub fn new(cx: &mut Context<Launcher>) -> Self {
         let tree = cx.new(|cx| TreeState::new(cx));
+        cx.subscribe(&tree, |app, _, event: &TreeEvent, cx| match event {
+            TreeEvent::Expanded(id) => {
+                app.explorer.expanded.insert(id.to_string());
+                app.refresh_files(cx);
+            }
+            TreeEvent::Collapsed(id) => {
+                app.explorer.expanded.remove(id.as_ref() as &str);
+            }
+        })
+        .detach();
         cx.observe(&tree, |app, tree, cx| {
             let Some(entry) = tree.read(cx).selected_entry() else {
                 return;
@@ -79,6 +90,7 @@ impl Explorer {
             mode: Mode::Scripts,
             project_modes: HashMap::new(),
             tree,
+            expanded: HashSet::new(),
             files_task: None,
             files_error: None,
             file: None,
@@ -103,9 +115,43 @@ impl Explorer {
     }
 }
 
-// Git paths use '/' on both Windows and Unix. Group consecutive paths by
-// folder and render directories first at each level.
-fn items(paths: &[String], prefix: &str) -> Vec<TreeItem> {
+// Read only visible directories, even for large ignored build and dependency trees.
+// Directory IDs end in '/' so empty directories remain expandable.
+fn visible_paths(repo: &Path, expanded: &HashSet<String>) -> Result<Vec<String>> {
+    let root = repo.canonicalize()?;
+    let mut paths = Vec::new();
+    let mut pending = vec![String::new()];
+    while let Some(prefix) = pending.pop() {
+        let dir = repo.join(&prefix);
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(_) if !prefix.is_empty() => continue,
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries.flatten() {
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            let mut id = format!("{prefix}{name}");
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                id.push('/');
+                if expanded.contains(&id)
+                    && entry
+                        .path()
+                        .canonicalize()
+                        .is_ok_and(|p| p.starts_with(&root))
+                {
+                    pending.push(id.clone());
+                }
+            }
+            paths.push(id);
+        }
+    }
+    paths.sort_unstable();
+    Ok(paths)
+}
+
+fn items(paths: &[String], prefix: &str, expanded: &HashSet<String>) -> Vec<TreeItem> {
     let mut folders = Vec::new();
     let mut files = Vec::new();
     let mut remaining = paths;
@@ -116,7 +162,9 @@ fn items(paths: &[String], prefix: &str) -> Vec<TreeItem> {
             let n = remaining.partition_point(|p| p.starts_with(&sub));
             folders.push(
                 TreeItem::new(sub.clone(), folder.to_owned())
-                    .children(items(&remaining[..n], &sub)),
+                    .folder(true)
+                    .expanded(expanded.contains(&sub))
+                    .children(items(&remaining[1..n], &sub, expanded)),
             );
             remaining = &remaining[n..];
         } else {
@@ -267,6 +315,7 @@ impl Launcher {
         ex.tree
             .update(cx, |tree, cx| tree.set_items(Vec::new(), cx));
         ex.files_task = None;
+        ex.expanded.clear();
         ex.files_error = None;
         ex.file_task = None;
         ex.file = None;
@@ -284,7 +333,10 @@ impl Launcher {
         self.explorer.mode = mode;
         self.panels.hide_tools = false;
         match mode {
-            Mode::Files => self.ensure_files(cx),
+            Mode::Files => {
+                self.refresh_git(Duration::ZERO, cx);
+                self.ensure_files(cx);
+            }
             Mode::Changes => {
                 self.refresh_git(Duration::ZERO, cx);
                 if self.detail_task.is_none() {
@@ -303,6 +355,7 @@ impl Launcher {
     }
 
     pub fn reload_files(&mut self, cx: &mut Context<Self>) {
+        self.refresh_git(Duration::ZERO, cx);
         self.refresh_files(cx);
         if let Some(name) = self.explorer.file.clone() {
             self.load_file(name, cx);
@@ -314,16 +367,27 @@ impl Launcher {
             return;
         };
         self.explorer.files_error = None;
+        let expanded = self.explorer.expanded.clone();
         self.explorer.files_task = Some(cx.spawn(async move |this, cx| {
-            let files = cx.background_spawn(async move { git::files(&repo) }).await;
+            let files = cx
+                .background_spawn(async move { visible_paths(&repo, &expanded) })
+                .await;
             let _ = this.update(cx, |app, cx| {
                 let ex = &mut app.explorer;
                 ex.files_task = None;
                 match files {
                     Ok(paths) => {
-                        ex.tree
-                            .update(cx, |tree, cx| tree.set_items(items(&paths, ""), cx));
-                        app.reveal_file(cx);
+                        ex.tree.update(cx, |tree, cx| {
+                            let selected = tree.selected_entry().map(|e| e.item().id.clone());
+                            tree.set_items(items(&paths, "", &ex.expanded), cx);
+                            if let Some(id) = selected {
+                                tree.set_selected_index(tree.index_of(&id), cx);
+                            } else if let Some(file) = &ex.file {
+                                let id = SharedString::from(file.clone());
+                                tree.reveal_item(&id, ScrollStrategy::Center, cx);
+                                tree.set_selected_index(tree.index_of(&id), cx);
+                            }
+                        });
                     }
                     Err(e) => ex.files_error = Some(e.to_string()),
                 }
@@ -333,9 +397,19 @@ impl Launcher {
         cx.notify();
     }
 
-    pub fn reveal_file(&self, cx: &mut Context<Self>) {
+    pub fn reveal_file(&mut self, cx: &mut Context<Self>) {
         if let Some(path) = &self.explorer.file {
             let id: SharedString = path.clone().into();
+            if self.explorer.tree.read(cx).index_of(&id).is_none() {
+                for (i, _) in path.match_indices('/') {
+                    self.explorer.expanded.insert(path[..=i].to_owned());
+                }
+                self.explorer
+                    .tree
+                    .update(cx, |t, cx| t.set_selected_index(None, cx));
+                self.refresh_files(cx);
+                return;
+            }
             self.explorer.tree.update(cx, |t, cx| {
                 t.reveal_item(&id, ScrollStrategy::Center, cx);
                 t.set_selected_index(t.index_of(&id), cx);
@@ -710,7 +784,24 @@ impl Launcher {
 
 #[cfg(test)]
 mod tests {
-    use super::{fs, prepare_save, source};
+    use super::{fs, items, prepare_save, source, visible_paths};
+
+    #[test]
+    fn empty_and_hidden_directories_load_on_expansion() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join(".cache/empty")).unwrap();
+        fs::write(root.join(".cache/output"), "data").unwrap();
+        fs::write(root.join("file"), "").unwrap();
+        let mut expanded = std::collections::HashSet::new();
+        assert_eq!(visible_paths(root, &expanded).unwrap(), [".cache/", "file"]);
+        expanded.insert(".cache/".to_owned());
+        let tree = items(&visible_paths(root, &expanded).unwrap(), "", &expanded);
+        assert!(tree[0].is_expanded());
+        assert!(tree[0].children[0].is_folder());
+        assert_eq!(tree[0].children[1].id, ".cache/output");
+        assert!(!tree[1].is_folder());
+    }
 
     #[test]
     fn guarded_save_preserves_crlf_and_external_changes() {
