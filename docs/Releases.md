@@ -1,6 +1,6 @@
 # Releases
 
-The [Build and release workflow](../.github/workflows/release.yml) runs on pushes to `main`, including merged pull requests. Run it manually in GitHub Actions to test packaging without creating a release PR or publishing a version.
+The [Build and release workflow](../.github/workflows/release.yml) validates pushes to `develop` and `main` and pull requests targeting `develop`. Only pushes to `main` can create release PRs or publish versions. Run the workflow manually in GitHub Actions to test packaging.
 
 ## Check the builds
 
