@@ -298,7 +298,14 @@ mod tests {
     use gpui::{KeyBinding, KeyContext, Keymap, Keystroke, OperatingSystem};
     use std::collections::HashSet;
 
-    const OS: OperatingSystem = OperatingSystem::Windows;
+    // Match the platform-specific commands compiled into COMMANDS.
+    const OS: OperatingSystem = if cfg!(target_os = "macos") {
+        OperatingSystem::Mac
+    } else if cfg!(target_os = "windows") {
+        OperatingSystem::Windows
+    } else {
+        OperatingSystem::Linux
+    };
 
     fn load(saved: &Overrides) -> Bindings {
         Bindings::load(saved, OS, std::convert::identity)
@@ -320,7 +327,12 @@ mod tests {
             assert!(ids.insert(row.id));
             assert_eq!(i, index(row.action.clone()));
             if let Some(key) = &row.key {
-                assert!(valid(key) && keys.insert(key));
+                assert!(valid(key), "invalid shortcut for {}: {key:?}", row.id);
+                assert!(
+                    keys.insert(key),
+                    "duplicate shortcut for {}: {key:?}",
+                    row.id
+                );
                 assert_eq!(
                     Keystroke::parse_with_os(&key.unparse(OS), OS).unwrap(),
                     *key
@@ -356,7 +368,12 @@ mod tests {
         bindings.assign(index(RenameShell), None);
         workspace.shortcuts = bindings.overrides(OS);
         assert_eq!(workspace.shortcuts["run"], None);
-        assert_eq!(workspace.shortcuts["stop"].as_deref(), Some("ctrl-enter"));
+        let expected = if OS == OperatingSystem::Mac {
+            "cmd-enter"
+        } else {
+            "ctrl-enter"
+        };
+        assert_eq!(workspace.shortcuts["stop"].as_deref(), Some(expected));
         let saved = serde_json::to_string(&workspace).unwrap();
         let restored: Workspace = serde_json::from_str(&saved).unwrap();
         let mut bindings = load(&restored.shortcuts);
