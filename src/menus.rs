@@ -60,78 +60,12 @@ use Command::*;
 #[action(no_json)]
 struct Unavailable;
 
-const SHORTCUTS: &[(&str, Command, &str)] = &[
-    (",", Settings, "Settings"),
-    ("o", Add, "Add Project Folder"),
-    ("shift-o", Folders, "Manage Project Folders"),
-    ("shift-r", Scan, "Rescan Projects"),
-    ("w", Close, "Close Window"),
-    ("p", FindProject, "Find Project"),
-    ("`", ShowShells, "Terminals"),
-    ("shift-`", NewShell, "New Terminal"),
-    ("f", FindTerminal, "Find in Terminal"),
-    ("1", Tab(Filter::Active), "Favorites"),
-    ("2", Tab(Filter::Running), "Running"),
-    ("3", Tab(Filter::All), "All Projects"),
-    ("b", Projects, "Show Projects Sidebar"),
-    ("shift-b", Tools, "Show Tools Sidebar"),
-    ("s", SaveFile, "Save File"),
-    ("j", Maximize, "Maximize Content"),
-    ("=", Zoom(1), "Zoom In"),
-    ("-", Zoom(-1), "Zoom Out"),
-    ("0", Zoom(0), "Actual Size"),
-    ("d", Favorite, "Add to Favorites"),
-    ("shift-f", Folder, "Open Folder"),
-    ("r", Refresh, "Refresh Scripts"),
-    ("enter", Run, "Run Script"),
-    ("shift-enter", Restart, "Restart Script"),
-    (".", Stop, "Stop Script"),
-    ("shift-.", StopAll, "Stop All Scripts"),
-    ("alt-.", Kill, "Force Kill Script"),
-    #[cfg(target_os = "macos")]
-    ("q", Quit, "Exit"),
-    #[cfg(target_os = "macos")]
-    ("h", Hide, "Hide Multi-Launcher"),
-    #[cfg(target_os = "macos")]
-    ("alt-h", HideOthers, "Hide Others"),
-    #[cfg(target_os = "macos")]
-    ("m", Minimize, "Minimize"),
-    #[cfg(target_os = "macos")]
-    ("ctrl-f", FullScreen, "Toggle Full Screen"),
-];
-
-fn shortcut(key: &str) -> String {
-    format!(
-        "{}-{key}",
-        if cfg!(target_os = "macos") {
-            "cmd"
-        } else {
-            "ctrl"
-        }
-    )
-}
-
 #[derive(Clone, Debug, PartialEq, Action)]
 #[action(no_json)]
 pub struct ControlByte(pub u8);
 
 pub fn install(view: &Entity<Launcher>, window: &Window, cx: &mut App) {
-    let bindings = SHORTCUTS
-        .iter()
-        .map(|(key, action, _)| {
-            KeyBinding::load(
-                &shortcut(key),
-                Box::new(action.clone()),
-                None,
-                false,
-                None,
-                cx,
-            )
-            .expect("valid menu shortcut")
-        })
-        .collect::<Vec<_>>();
-    cx.bind_keys(bindings);
-    cx.bind_keys([KeyBinding::new("f2", RenameShell, Some("Terminal"))]);
+    shortcuts::Bindings::new(&view.read(cx).workspace.shortcuts, cx).install(cx);
     #[cfg(not(target_os = "macos"))]
     {
         // Preserve readline and tmux even when application or widget shortcuts overlap.
@@ -158,8 +92,6 @@ pub fn install(view: &Entity<Launcher>, window: &Window, cx: &mut App) {
     }
     #[cfg(not(target_os = "macos"))]
     cx.bind_keys([KeyBinding::new("ctrl-shift-z", input::Redo, Some("Input"))]);
-    #[cfg(not(target_os = "macos"))]
-    cx.bind_keys([KeyBinding::new("f11", FullScreen, None)]);
     let owner = view.downgrade();
     let handle = window.window_handle();
     cx.on_action(move |cmd: &Command, cx| {
@@ -651,7 +583,7 @@ impl Launcher {
                     window.focus(&c.view.focus_handle(cx), cx);
                 }
             }
-            Settings => self.settings(window, cx),
+            Settings | Shortcuts => self.settings(cmd == Shortcuts, window, cx),
             Updates => Self::check_updates(window, cx),
             Setup => self.setup = Some(ui::Step::Welcome),
             About => Self::info(
@@ -674,24 +606,6 @@ impl Launcher {
                         .into(),
                     tr("Closing the window ends managed scripts.").into(),
                 ],
-                window,
-                cx,
-            ),
-            Shortcuts => Self::info(
-                tr("Keyboard Shortcuts"),
-                SHORTCUTS
-                    .iter()
-                    .map(|(_, action, title)| shortcut_label(tr(title), action, cx))
-                    .chain(std::iter::once(shortcut_label(
-                        tr("Rename terminal"),
-                        &RenameShell,
-                        cx,
-                    )))
-                    .chain(
-                        (!cfg!(target_os = "macos"))
-                            .then(|| shortcut_label(tr("Toggle Full Screen"), &FullScreen, cx)),
-                    )
-                    .collect(),
                 window,
                 cx,
             ),

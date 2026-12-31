@@ -12,6 +12,7 @@ mod profile_edit;
 mod profiles;
 mod projects;
 mod runner;
+mod shortcuts;
 mod terminals;
 mod ui;
 mod updates;

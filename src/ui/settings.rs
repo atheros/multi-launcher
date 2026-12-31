@@ -1,3 +1,4 @@
+mod keyboard;
 use super::*;
 use gpui_component::{
     ActiveTheme,
@@ -151,8 +152,20 @@ fn editor_page(
 }
 
 impl Launcher {
-    pub fn settings(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn settings(&self, show_shortcuts: bool, window: &mut Window, cx: &mut Context<Self>) {
         let state = cx.new(|cx| SettingsState::new(window, cx));
+        if show_shortcuts {
+            state.update(cx, |state, cx| {
+                state.set_selected_index(
+                    gpui_component::setting::SelectIndex {
+                        page_ix: 2,
+                        group_ix: None,
+                    },
+                    cx,
+                )
+            });
+        }
+        let shortcuts = cx.new(|cx| shortcuts::Bindings::new(&self.workspace.shortcuts, cx));
         let language = cx.new(|_| {
             SharedString::from(i18n::LANGUAGES[i18n::language(&self.workspace.language)].0)
         });
@@ -184,6 +197,7 @@ impl Launcher {
         let navigation = state.clone();
         let save = {
             let exit_codes = exit_codes.clone();
+            let shortcuts = shortcuts.clone();
             let (language, theme, start_all, size, autosave, delay, editor) = (
                 language.clone(),
                 theme.clone(),
@@ -210,6 +224,12 @@ impl Launcher {
                     return false;
                 };
                 let _ = owner.update(cx, |app, cx| {
+                    let overrides = shortcuts.read(cx).overrides(cx.platform_info().os);
+                    if app.workspace.shortcuts != overrides {
+                        app.workspace.shortcuts = overrides;
+                        shortcuts::Bindings::new(&app.workspace.shortcuts, cx).install(cx);
+                        app.menus.invalidate();
+                    }
                     app.workspace.editor = editor.read(cx).value().trim().to_owned();
                     app.workspace.hide_exit_codes = !*exit_codes.read(cx);
                     app.workspace.start_all = *start_all.read(cx);
@@ -228,10 +248,10 @@ impl Launcher {
                 true
             }
         };
-        window.open_dialog(cx, move |dialog, _, _| {
+        window.open_dialog(cx, move |dialog, _, cx| {
             let settings = Settings::new("launcher-settings")
                 .state(&state)
-                .searchable(false)
+                .searchable(true)
                 .sidebar_width(px(176.))
                 .sidebar_size_range(px(156.)..px(208.))
                 .sidebar_style(div().bg(rgb(INK)).style())
@@ -242,7 +262,8 @@ impl Launcher {
                     &exit_codes,
                     size.clone(),
                 ))
-                .page(editor_page(&autosave, delay.clone(), editor.clone()));
+                .page(editor_page(&autosave, delay.clone(), editor.clone()))
+                .page(keyboard::keyboard_page(&shortcuts, cx));
             let apply = save.clone();
             let confirm = save.clone();
             dialog
@@ -257,7 +278,7 @@ impl Launcher {
                 .child(
                     div()
                         .mt_2()
-                        .h(px(302.))
+                        .h(px(340.))
                         .rounded_lg()
                         .overflow_hidden()
                         .border_1()
@@ -270,6 +291,11 @@ impl Launcher {
                             Button::new("cancel")
                                 .ghost()
                                 .label(tr("Cancel"))
+                                .tooltip_with_action(
+                                    tr("Cancel"),
+                                    &gpui_component::dialog::Cancel,
+                                    Some("Dialog"),
+                                )
                                 .on_click(|_, win, cx| win.close_dialog(cx)),
                         )
                         .child(Button::new("apply").label(tr("Apply")).on_click(
@@ -282,6 +308,11 @@ impl Launcher {
                                 .primary()
                                 .min_w_20()
                                 .label(tr("Save"))
+                                .tooltip_with_action(
+                                    tr("Save"),
+                                    &gpui_component::dialog::Confirm { secondary: false },
+                                    Some("Dialog"),
+                                )
                                 .on_click(move |event, win, cx| {
                                     if confirm(event, win, cx) {
                                         win.close_dialog(cx);

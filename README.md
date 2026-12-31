@@ -29,7 +29,7 @@ npm run dev
 The theme follows your system by default. Choose **Light** or **Dark** in **Settings → Appearance** to override it. You can also change the language there. **Apply** saves changes and keeps Settings open. **Save** also closes the dialog. English is the default. Polish, French, Ukrainian, Spanish, German, Italian, Simplified Chinese, Japanese and Korean are also available. Translations are bundled in `locales/messages.tsv`. Project content, commands and tool output retain their original text.
 
 1. Choose **File → Add Project Folder** and select a folder containing Git repositories. Multi-Launcher finds repositories and nested packages. Use **Rescan Projects** after adding a repository or package.
-2. Open **All**, find a project with **Ctrl+P** and star it to keep it in **Favorites**. On macOS use Command in place of Ctrl. **Help → Keyboard Shortcuts** lists the platform bindings.
+2. Open **All**, find a project with **Ctrl+P** and star it to keep it in **Favorites**. On macOS use Command in place of Ctrl. **Help → Keyboard Shortcuts** opens the shortcut settings.
 3. Select a script to inspect its command. Double-click it or press **Ctrl+Enter** to run it in its package directory. Only run scripts from projects you trust.
 4. Use **Run → Running Scripts** to jump to a terminal. **Stop** sends Ctrl+C. **Restart** terminates the managed process tree before relaunching the script.
 
@@ -38,6 +38,12 @@ Red dots mark unseen failures in projects, scripts, terminal sessions and Git ou
 The first launch wizard suggests the Git repository enclosing the working directory. Add or remove folders there, or skip this step and use the File menu later. Existing workspaces skip setup. Settings, folders, favorites and terminal approvals are stored in `multi-launcher/workspace.json` in your OS configuration directory. To try a folder without saving workspace changes, run `npm run dev -- "/path/to/projects"`. For an isolated debug workspace, set `MULTI_LAUNCHER_DEV_CONFIG` to an empty directory.
 
 Reopen **Help → Setup Wizard** to revisit the walkthrough or update your language and project folders. Changes in the wizard take effect immediately. Existing favorites, scripts and terminal sessions are preserved.
+
+## Keyboard shortcuts
+
+Open **Settings → Keyboard Shortcuts** and search for a command or shortcut. Select its key combination or **Unassigned**, press the new combination, then choose **Assign**. If another launcher command uses the same keys, the dialog names it before you move the shortcut. Press **Esc** to cancel recording. Text fields and terminals keep their own editing and shell shortcuts.
+
+Use the × beside a binding to clear it, the reset arrow to restore its default, or **Reset all** to restore every shortcut. **Apply** or **Save** activates the changes immediately.
 
 ## Files and Git
 

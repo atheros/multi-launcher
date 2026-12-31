@@ -5,6 +5,7 @@ use std::borrow::Cow;
 gpui_kit_assets::icon_assets!(
     WorkspaceIcons,
     [
+        Keyboard,
         FilePlay,
         Files,
         GitCompare,
@@ -55,6 +56,7 @@ mod tests {
             "square-terminal",
             "npm",
             "zzz",
+            "keyboard",
             "file-play",
             "files",
             "git-compare",

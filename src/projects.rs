@@ -10,6 +10,8 @@ use std::{
 pub struct Workspace {
     #[serde(default)]
     pub language: String,
+    #[serde(default, skip_serializing_if = "crate::shortcuts::Overrides::is_empty")]
+    pub shortcuts: crate::shortcuts::Overrides,
     /// None follows the operating system.
     #[serde(default)]
     pub theme: Option<gpui_component::ThemeMode>,
@@ -70,6 +72,7 @@ impl Workspace {
             return Self {
                 roots: args,
                 language: preferences.language,
+                shortcuts: preferences.shortcuts,
                 theme: preferences.theme,
                 disable_autosave: preferences.disable_autosave,
                 hide_exit_codes: preferences.hide_exit_codes,

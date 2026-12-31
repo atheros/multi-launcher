@@ -635,16 +635,25 @@ impl Launcher {
             ] {
                 let target = path.clone();
                 let owner = menu_owner.clone();
-                menu = menu.item(PopupMenuItem::new(title).on_click(move |_, _, cx| {
-                    let _ = owner.update(cx, |app, cx| {
-                        app.open_tool(&target, editor);
-                        cx.notify();
-                    });
-                }));
+                menu = menu.item(
+                    PopupMenuItem::new(title)
+                        .action(Box::new(if editor {
+                            Command::Editor
+                        } else {
+                            Command::Terminal
+                        }))
+                        .on_click(move |_, _, cx| {
+                            let _ = owner.update(cx, |app, cx| {
+                                app.open_tool(&target, editor);
+                                cx.notify();
+                            });
+                        }),
+                );
             }
-            menu = menu
-                .separator()
-                .item(copy_item(tr("Copy Path"), path.display().to_string()));
+            menu = menu.separator().item(
+                copy_item(tr("Copy Path"), path.display().to_string())
+                    .action(Box::new(Command::CopyPath)),
+            );
             if let Some(repo) = &node.repo {
                 let owner = menu_owner.clone();
                 let target = path.clone();
@@ -668,10 +677,10 @@ impl Launcher {
                                 .icon(IconName::Folder)
                                 .on_click(move |_, _, cx| cx.open_with_system(&root)),
                         )
-                        .item(copy_item(
-                            tr("Copy Repository Path"),
-                            repo.display().to_string(),
-                        ));
+                        .item(
+                            copy_item(tr("Copy Repository Path"), repo.display().to_string())
+                                .action(Box::new(Command::CopyRepo)),
+                        );
                 }
                 if let Some(link) = app.github.get(repo) {
                     let url = link.clone();
@@ -679,10 +688,14 @@ impl Launcher {
                         .separator()
                         .item(
                             PopupMenuItem::new(tr("Open on GitHub"))
+                                .action(Box::new(Command::Github))
                                 .icon(IconName::Github)
                                 .on_click(move |_, _, cx| cx.open_url(&url)),
                         )
-                        .item(copy_item(tr("Copy GitHub URL"), link.clone()));
+                        .item(
+                            copy_item(tr("Copy GitHub URL"), link.clone())
+                                .action(Box::new(Command::CopyUrl)),
+                        );
                 }
             }
             menu
@@ -1512,13 +1525,15 @@ impl Launcher {
                 if let Some(url) = projects::origin_github(&remotes) {
                     menu = menu.item(
                         PopupMenuItem::new(tr("Open on GitHub"))
+                            .action(Box::new(Command::Github))
                             .icon(IconName::Github)
                             .on_click(move |_, _, cx| cx.open_url(&url)),
                     );
                 }
-                menu = menu
-                    .separator()
-                    .item(copy_item(tr("Copy Path"), folder.display().to_string()));
+                menu = menu.separator().item(
+                    copy_item(tr("Copy Path"), folder.display().to_string())
+                        .action(Box::new(Command::CopyPath)),
+                );
                 let title = tr("Copy Git Remote");
                 match remotes.as_slice() {
                     [] => menu,
