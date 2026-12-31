@@ -1,9 +1,15 @@
 # Multi-Launcher
 
-Run npm scripts across Git repositories, open project terminals, edit files and review changes in one native desktop app. Switch projects while scripts keep running.
+Run package scripts across Git repositories, open project terminals, edit files and review changes in one native desktop app. Switch projects while scripts keep running.
 
 The perfect companion for local, multi-project, agentic development workflow. 
 
+
+## Package scripts
+
+Use **Install dependencies** below the package scripts to run the manager's install command. The launcher checks each directory up to the repository root for `packageManager`, then package manager files such as lockfiles. It uses npm by default. Install npm, pnpm, Bun or the appropriate Yarn launcher (Classic or modern) on your PATH. Version selection for Yarn uses your existing launcher and project configuration.
+
+Both installs and runs honor `.nvmrc` when nvm is installed. On macOS and Linux the launcher uses `nvm.sh` from `NVM_DIR` or `~/.nvm`. On Windows it selects the highest installed numeric match under `NVM_HOME` for that process only. Install the requested Node version beforehand. Only run installs and scripts in projects you trust.
 
 ## Run from source
 
@@ -23,19 +29,29 @@ npm run dev
 The theme follows your system by default. Choose **Light** or **Dark** in **Settings → Appearance** to override it. You can also change the language there. **Apply** saves changes and keeps Settings open. **Save** also closes the dialog. English is the default. Polish, French, Ukrainian, Spanish, German, Italian, Simplified Chinese, Japanese and Korean are also available. Translations are bundled in `locales/messages.tsv`. Project content, commands and tool output retain their original text.
 
 1. Choose **File → Add Project Folder** and select a folder containing Git repositories. Multi-Launcher finds repositories and nested packages. Use **Rescan Projects** after adding a repository or package.
-2. Open **All**, find a project with **Ctrl+P** and star it to keep it in **Favorites**. On macOS use Command in place of Ctrl. **Help → Keyboard Shortcuts** lists the platform bindings.
+2. Open **All**, find a project with **Ctrl+P** and star it to keep it in **Favorites**. On macOS use Command in place of Ctrl. **Help → Keyboard Shortcuts** opens the shortcut settings.
 3. Select a script to inspect its command. Double-click it or press **Ctrl+Enter** to run it in its package directory. Only run scripts from projects you trust.
 4. Use **Run → Running Scripts** to jump to a terminal. **Stop** sends Ctrl+C. **Restart** terminates the managed process tree before relaunching the script.
+
+Red dots mark unseen failures in projects, scripts, terminal sessions and Git output. Viewing the corresponding console in the active window clears its dot. Green dots on the toolbar show what is running.
 
 The first launch wizard suggests the Git repository enclosing the working directory. Add or remove folders there, or skip this step and use the File menu later. Existing workspaces skip setup. Settings, folders, favorites and terminal approvals are stored in `multi-launcher/workspace.json` in your OS configuration directory. To try a folder without saving workspace changes, run `npm run dev -- "/path/to/projects"`. For an isolated debug workspace, set `MULTI_LAUNCHER_DEV_CONFIG` to an empty directory.
 
 Reopen **Help → Setup Wizard** to revisit the walkthrough or update your language and project folders. Changes in the wizard take effect immediately. Existing favorites, scripts and terminal sessions are preserved.
 
+## Keyboard shortcuts
+
+Open **Settings → Keyboard Shortcuts** and search for a command or shortcut. Select its key combination or **Unassigned**, press the new combination, then choose **Assign**. If another launcher command uses the same keys, the dialog names it before you move the shortcut. Press **Esc** to cancel recording. Text fields and terminals keep their own editing and shell shortcuts.
+
+Use the × beside a binding to clear it, the reset arrow to restore its default, or **Reset all** to restore every shortcut. **Apply** or **Save** activates the changes immediately.
+
 ## Files and Git
 
-**Files** lists tracked and non-ignored untracked files across the repository. Select a PNG, JPEG, GIF, BMP, WebP or ICO file for a read-only preview. Use the toolbar to fit the image or view it at 1:1, scroll or pinch to zoom, and drag to pan. Enable **Nearest neighbour** to inspect individual pixels. Images are limited to 32 MiB on disk, 8192 pixels per side, 128 MiB of decoded frames and 512 frames.
+**Files** shows the repository’s files and folders, including hidden, empty and Git-ignored entries. Folders load as you expand them. Added and untracked files are green, modified files are blue and ignored entries are gray. Unchanged files use the default text color. Select a PNG, JPEG, GIF, BMP, WebP or ICO file for a read-only preview. Use the toolbar to fit the image or view it at 1:1, scroll or pinch to zoom, and drag to pan. Enable **Nearest neighbour** to inspect individual pixels. Images are limited to 32 MiB on disk, 8192 pixels per side, 128 MiB of decoded frames and 512 frames.
 
 For other binary files, use **Open with default app**. When the system reports no association or flags the file as executable, use the file manager shortcut instead.
+
+For Markdown files, use the pencil (**Edit**) and eye (**Preview**) icons in the file toolbar. Preview shows your current draft, including unsaved edits. It can display supported images linked by relative paths inside the repository. Remote images stay unloaded.
 
 Select a UTF-8 file up to 2 MiB and type directly in the editor. Autosave runs after one idle second by default. In **Settings → Editor**, you can change the delay (100–60,000 ms) or disable autosave. If another tool changes the file, autosave pauses. Use **Review** to compare versions, **Merge** to reconcile your draft with the file on disk, then **Apply** and **Save**. Resolve Git conflicts separately in your editor or terminal.
 

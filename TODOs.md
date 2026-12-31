@@ -1,0 +1,3 @@
+- [x] Every button / menu item that has a keyboard shortcut should display said shortcut.
+- [x] Add keyboard rebinding/configuration to settings. If possible, reuse our UI's kit components/layouts if such exists. Warn on conflict and remove other bindings in such case. Follow best practices. Make sure to include reset option.
+- [x] Use icons for switching between edit and preview of markdown files with text tooltips.

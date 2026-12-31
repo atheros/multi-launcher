@@ -4,8 +4,9 @@ use boltz_terminal::{
 use gpui::{App, Context, Entity, Window};
 use std::{path::PathBuf, process::ExitStatus, time::Duration};
 
+use crate::package::Task;
 #[derive(Clone, Debug, Hash, Eq, PartialEq, Ord, PartialOrd)]
-pub struct Key(pub PathBuf, pub String);
+pub struct Key(pub PathBuf, pub Task);
 
 pub struct Console {
     pub term: Entity<Terminal>,
@@ -15,13 +16,14 @@ pub struct Console {
 
 pub fn launch(
     key: &Key,
+    manager: &str,
     window: &Window,
     cx: &App,
 ) -> anyhow::Result<(
     gpui::Task<anyhow::Result<TerminalBuilder>>,
     async_channel::Receiver<Option<ExitStatus>>,
 )> {
-    let (program, args) = command(&key.1)?;
+    let (program, args) = command(key, manager)?;
     spawn(key.0.clone(), program, args, window, cx)
 }
 
@@ -62,7 +64,39 @@ pub fn spawn(
     Ok((task, rx))
 }
 
+pub fn exit_line(code: i32, width: usize) -> String {
+    let label = format!(" {} {code} ", crate::tr("Exit code"));
+    let gap = width.saturating_sub(label.chars().count());
+    format!(
+        "{}{}{}",
+        "─".repeat(gap / 2),
+        label,
+        "─".repeat(gap - gap / 2)
+    )
+}
+
+#[test]
+fn exit_marker_is_centered_even_in_narrow_terminals() {
+    assert_eq!(exit_line(1, 17), "── Exit code 1 ──");
+    assert_eq!(exit_line(0, 3), " Exit code 0 ");
+}
+
 impl Console {
+    pub fn finish(&self, code: i32, cx: &mut App) {
+        self.term.update(cx, |term, cx| {
+            let width = term
+                .last_content()
+                .terminal_bounds
+                .num_columns()
+                .clamp(1, 1024);
+            let line = exit_line(code, width);
+            let color = if code == 0 { 32 } else { 31 };
+            term.write_output(
+                format!("\x1b[0m\r\n\x1b[1;{color}m{line}\x1b[0m\r\n").as_bytes(),
+                cx,
+            );
+        });
+    }
     pub fn new<T: 'static>(builder: TerminalBuilder, cx: &mut Context<T>) -> Self {
         use gpui::AppContext;
         let term = cx.new(|cx| builder.subscribe(cx));
@@ -85,8 +119,28 @@ impl Console {
 }
 
 #[cfg(unix)]
-fn command(name: &str) -> anyhow::Result<(String, Vec<String>)> {
-    Ok(("npm".into(), vec!["run".into(), name.into()]))
+fn command(key: &Key, manager: &str) -> anyhow::Result<(String, Vec<String>)> {
+    let args = match &key.1 {
+        Task::Script(name) => vec!["run".into(), name.clone()],
+        Task::Install => vec!["install".into()],
+    };
+    if key.0.ancestors().any(|dir| dir.join(".nvmrc").is_file()) {
+        let nvm = std::env::var_os("NVM_DIR")
+            .map(PathBuf::from)
+            .or_else(|| dirs::home_dir().map(|p| p.join(".nvm")));
+        if let Some(script) = nvm.map(|p| p.join("nvm.sh")).filter(|p| p.is_file()) {
+            // nvm reads .nvmrc itself. Never interpolate repository data into shell code.
+            let mut bash = vec![
+                "-c".into(),
+                r#". "$0" --no-use && nvm use --silent && exec "$@""#.into(),
+                script.to_string_lossy().into_owned(),
+                manager.into(),
+            ];
+            bash.extend(args);
+            return Ok(("/bin/bash".into(), bash));
+        }
+    }
+    Ok((manager.into(), args))
 }
 
 #[cfg(unix)]
@@ -112,18 +166,18 @@ impl Process {
 #[cfg(windows)]
 pub use win::{Process, run_child};
 #[cfg(windows)]
-fn command(name: &str) -> anyhow::Result<(String, Vec<String>)> {
-    // Boltz passes the program verbatim to CreateProcessW.
+fn command(key: &Key, manager: &str) -> anyhow::Result<(String, Vec<String>)> {
     let exe = std::env::current_exe()?;
-    Ok((
-        format!("\"{}\"", exe.display()),
-        vec!["--npm".into(), name.into()],
-    ))
+    let mut args = vec!["--package".into(), manager.into()];
+    if let Task::Script(name) = &key.1 {
+        args.push(name.clone());
+    }
+    Ok((format!("\"{}\"", exe.display()), args))
 }
 
 #[cfg(windows)]
 mod win {
-    use std::{io, mem, os::windows::process::CommandExt, process::Command, ptr};
+    use std::{io, mem, process::Command, ptr};
     use windows_sys::Win32::{
         Foundation::{CloseHandle, HANDLE},
         System::{Console::*, JobObjects::*, Threading::*},
@@ -153,18 +207,68 @@ mod win {
     }
 
     unsafe extern "system" fn interrupt(event: u32) -> i32 {
-        // Let npm and its children handle Ctrl+C while we wait for their exit.
+        // Let the package manager and its children handle Ctrl+C while we wait for their exit.
         i32::from(event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT)
     }
 
-    pub fn run_child(name: &str) -> anyhow::Result<i32> {
-        anyhow::ensure!(
-            !name.is_empty()
-                && name
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || " ._:/@+-".contains(c)),
-            "Unsupported Windows npm script name: {name:?}"
+    fn node_version(home: &std::path::Path, spec: &str) -> anyhow::Result<std::path::PathBuf> {
+        let spec = spec.trim().trim_start_matches('v');
+        let prefix: Vec<_> = spec
+            .split('.')
+            .map(str::parse::<u64>)
+            .collect::<Result<_, _>>()?;
+        std::fs::read_dir(home)?
+            .flatten()
+            .filter_map(|entry| {
+                let v =
+                    semver::Version::parse(entry.file_name().to_str()?.strip_prefix('v')?).ok()?;
+                ([v.major, v.minor, v.patch].starts_with(&prefix)
+                    && entry.path().join("node.exe").is_file())
+                .then(|| (v, entry.path()))
+            })
+            .max()
+            .map(|(_, p)| p)
+            .ok_or_else(|| anyhow::anyhow!("Node {spec} is not installed in {}", home.display()))
+    }
+
+    #[test]
+    fn nvm_selects_highest_matching_installed_version() {
+        let root = tempfile::tempdir().unwrap();
+        for v in ["v20.9.0", "v20.11.0", "v22.1.0"] {
+            let path = root.path().join(v);
+            std::fs::create_dir(&path).unwrap();
+            std::fs::write(path.join("node.exe"), "").unwrap();
+        }
+        assert!(
+            node_version(root.path(), "20")
+                .unwrap()
+                .ends_with("v20.11.0")
         );
+        assert!(
+            node_version(root.path(), "v20.9.0")
+                .unwrap()
+                .ends_with("v20.9.0")
+        );
+        assert!(node_version(root.path(), "18").is_err());
+    }
+
+    pub fn run_child(manager: &str, name: Option<String>) -> anyhow::Result<i32> {
+        anyhow::ensure!(
+            matches!(manager, "npm" | "yarn" | "pnpm" | "bun"),
+            "Unknown package manager"
+        );
+        let args = if let Some(name) = name.as_deref() {
+            anyhow::ensure!(
+                !name.is_empty()
+                    && name
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || " ._:/@+-".contains(c)),
+                "Unsupported Windows script name: {name:?}"
+            );
+            vec!["run", name]
+        } else {
+            vec!["install"]
+        };
         // Only this short-lived supervisor owns the job handle. Windows closes
         // it on normal exit and forced termination, taking descendants with it.
         unsafe {
@@ -187,24 +291,43 @@ mod win {
             }
         }
         // Avoid cmd's interactive "Terminate batch job?" prompt on Ctrl+C.
-        let dirs: Vec<_> = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        let mut dirs: Vec<_> = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
             .filter(|p| p.is_absolute())
             .collect();
-        let node = dirs
-            .iter()
-            .map(|p| p.join("node.exe"))
-            .find(|p| p.is_file());
-        let npm = dirs
-            .iter()
-            .map(|p| p.join("node_modules/npm/bin/npm-cli.js"))
-            .find(|p| p.is_file());
-        let exit = if let (Some(node), Some(npm)) = (node, npm) {
-            Command::new(node).arg(npm).args(["run", name]).status()?
-        } else {
-            Command::new(std::env::var_os("COMSPEC").unwrap_or_else(|| "cmd.exe".into()))
-                .raw_arg(format!("/d /v:off /c npm.cmd run \"{name}\""))
-                .status()?
-        };
+        if let Some(home) = std::env::var_os("NVM_HOME")
+            && let Some(file) = std::env::current_dir()?
+                .ancestors()
+                .map(|p| p.join(".nvmrc"))
+                .find(|p| p.is_file())
+        {
+            let spec = std::fs::read_to_string(file)?;
+            dirs.insert(0, node_version(home.as_ref(), &spec)?);
+        }
+        let mut command = None;
+        for dir in &dirs {
+            if manager == "npm"
+                && dir.join("node.exe").is_file()
+                && dir.join("node_modules/npm/bin/npm-cli.js").is_file()
+            {
+                let mut npm = Command::new(dir.join("node.exe"));
+                npm.arg(dir.join("node_modules/npm/bin/npm-cli.js"));
+                command = Some(npm);
+                break;
+            }
+            if let Some(path) = ["exe", "cmd", "bat"]
+                .into_iter()
+                .map(|ext| dir.join(format!("{manager}.{ext}")))
+                .find(|p| p.is_file())
+            {
+                command = Some(Command::new(path));
+                break;
+            }
+        }
+        let exit = command
+            .ok_or_else(|| anyhow::anyhow!("{manager} not found on PATH"))?
+            .env("PATH", std::env::join_paths(&dirs)?)
+            .args(args)
+            .status()?;
         Ok(exit.code().unwrap_or(1))
     }
 }

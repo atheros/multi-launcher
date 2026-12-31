@@ -60,78 +60,12 @@ use Command::*;
 #[action(no_json)]
 struct Unavailable;
 
-const SHORTCUTS: &[(&str, Command, &str)] = &[
-    (",", Settings, "Settings"),
-    ("o", Add, "Add Project Folder"),
-    ("shift-o", Folders, "Manage Project Folders"),
-    ("shift-r", Scan, "Rescan Projects"),
-    ("w", Close, "Close Window"),
-    ("p", FindProject, "Find Project"),
-    ("`", ShowShells, "Terminals"),
-    ("shift-`", NewShell, "New Terminal"),
-    ("f", FindTerminal, "Find in Terminal"),
-    ("1", Tab(Filter::Active), "Favorites"),
-    ("2", Tab(Filter::Running), "Running"),
-    ("3", Tab(Filter::All), "All Projects"),
-    ("b", Projects, "Show Projects Sidebar"),
-    ("shift-b", Tools, "Show Tools Sidebar"),
-    ("s", SaveFile, "Save File"),
-    ("j", Maximize, "Maximize Content"),
-    ("=", Zoom(1), "Zoom In"),
-    ("-", Zoom(-1), "Zoom Out"),
-    ("0", Zoom(0), "Actual Size"),
-    ("d", Favorite, "Add to Favorites"),
-    ("shift-f", Folder, "Open Folder"),
-    ("r", Refresh, "Refresh Scripts"),
-    ("enter", Run, "Run Script"),
-    ("shift-enter", Restart, "Restart Script"),
-    (".", Stop, "Stop Script"),
-    ("shift-.", StopAll, "Stop All Scripts"),
-    ("alt-.", Kill, "Force Kill Script"),
-    #[cfg(target_os = "macos")]
-    ("q", Quit, "Exit"),
-    #[cfg(target_os = "macos")]
-    ("h", Hide, "Hide Multi-Launcher"),
-    #[cfg(target_os = "macos")]
-    ("alt-h", HideOthers, "Hide Others"),
-    #[cfg(target_os = "macos")]
-    ("m", Minimize, "Minimize"),
-    #[cfg(target_os = "macos")]
-    ("ctrl-f", FullScreen, "Toggle Full Screen"),
-];
-
-fn shortcut(key: &str) -> String {
-    format!(
-        "{}-{key}",
-        if cfg!(target_os = "macos") {
-            "cmd"
-        } else {
-            "ctrl"
-        }
-    )
-}
-
 #[derive(Clone, Debug, PartialEq, Action)]
 #[action(no_json)]
 pub struct ControlByte(pub u8);
 
 pub fn install(view: &Entity<Launcher>, window: &Window, cx: &mut App) {
-    let bindings = SHORTCUTS
-        .iter()
-        .map(|(key, action, _)| {
-            KeyBinding::load(
-                &shortcut(key),
-                Box::new(action.clone()),
-                None,
-                false,
-                None,
-                cx,
-            )
-            .expect("valid menu shortcut")
-        })
-        .collect::<Vec<_>>();
-    cx.bind_keys(bindings);
-    cx.bind_keys([KeyBinding::new("f2", RenameShell, Some("Terminal"))]);
+    shortcuts::Bindings::new(&view.read(cx).workspace.shortcuts, cx).install(cx);
     #[cfg(not(target_os = "macos"))]
     {
         // Preserve readline and tmux even when application or widget shortcuts overlap.
@@ -158,8 +92,6 @@ pub fn install(view: &Entity<Launcher>, window: &Window, cx: &mut App) {
     }
     #[cfg(not(target_os = "macos"))]
     cx.bind_keys([KeyBinding::new("ctrl-shift-z", input::Redo, Some("Input"))]);
-    #[cfg(not(target_os = "macos"))]
-    cx.bind_keys([KeyBinding::new("f11", FullScreen, None)]);
     let owner = view.downgrade();
     let handle = window.window_handle();
     cx.on_action(move |cmd: &Command, cx| {
@@ -224,12 +156,26 @@ impl MenuState {
 }
 
 fn item(name: impl Into<SharedString>, action: Command, enabled: bool) -> MenuItem {
-    // AppKit validates by action type, even for explicitly disabled items.
-    if enabled {
-        MenuItem::action(name, action)
-    } else {
-        MenuItem::action(name, Unavailable).disabled(true)
-    }
+    MenuItem::action(name, action).disabled(!enabled)
+}
+
+// Used when a menu cannot resolve the action through its own focus path.
+pub fn shortcut_label(title: &str, action: &dyn Action, cx: &App) -> String {
+    let map = cx.key_bindings();
+    let map = map.borrow();
+    let Some(key) = map
+        .bindings_for_action(action)
+        .next_back()
+        .and_then(|b| b.keystrokes().first())
+    else {
+        return title.to_owned();
+    };
+    let keys = gpui_component::kbd::Kbd::format(&Keystroke {
+        modifiers: *key.modifiers(),
+        key: key.key().to_owned(),
+        key_char: None,
+    });
+    format!("{title}    {keys}")
 }
 
 pub const OPEN_FOLDER: &str = if cfg!(target_os = "macos") {
@@ -468,6 +414,21 @@ impl Launcher {
                 .set_app_menus(menus.into_iter().map(Menu::owned).collect());
             bar.update(cx, |bar, cx| bar.reload(cx));
         } else {
+            // AppKit validates by action type even for disabled items. Preserve
+            // the hint before substituting an action with no handler.
+            let mut menus = menus;
+            for item in menus.iter_mut().flat_map(|menu| &mut menu.items) {
+                if let MenuItem::Action {
+                    name,
+                    action,
+                    disabled: true,
+                    ..
+                } = item
+                {
+                    *name = shortcut_label(name, action.as_ref(), cx).into();
+                    *action = Box::new(Unavailable);
+                }
+            }
             cx.set_menus(menus);
         }
     }
@@ -622,7 +583,7 @@ impl Launcher {
                     window.focus(&c.view.focus_handle(cx), cx);
                 }
             }
-            Settings => self.settings(window, cx),
+            Settings | Shortcuts => self.settings(cmd == Shortcuts, window, cx),
             Updates => Self::check_updates(window, cx),
             Setup => self.setup = Some(ui::Step::Welcome),
             About => Self::info(
@@ -645,23 +606,6 @@ impl Launcher {
                         .into(),
                     tr("Closing the window ends managed scripts.").into(),
                 ],
-                window,
-                cx,
-            ),
-            Shortcuts => Self::info(
-                tr("Keyboard Shortcuts"),
-                SHORTCUTS
-                    .iter()
-                    .map(|(key, _, title)| {
-                        let binding = shortcut(key);
-                        let keys = if *key == "-" {
-                            binding
-                        } else {
-                            binding.replace('-', " + ")
-                        };
-                        format!("{keys}     {}", tr(title))
-                    })
-                    .collect(),
                 window,
                 cx,
             ),
@@ -873,7 +817,9 @@ mod tests {
         assert!(!idle.items[0].is_disabled());
         assert!(idle.items[2].is_disabled() && idle.items[5].is_disabled());
         for path in ["one/site", "two/site"] {
-            state.running.push(Key(path.into(), "dev".into()));
+            state
+                .running
+                .push(Key(path.into(), crate::package::Task::Script("dev".into())));
         }
         let other = run(&state);
         assert!(!other.items[0].is_disabled() && !other.items[5].is_disabled());
@@ -881,6 +827,9 @@ mod tests {
         state.console = true;
         let active = run(&state);
         assert!(active.items[0].is_disabled());
+        assert!(
+            matches!(&active.items[0], MenuItem::Action { action, .. } if action.partial_eq(&super::Run))
+        );
         assert!(!active.items[1].is_disabled() && !active.items[2].is_disabled());
         let MenuItem::Submenu(list) = &active.items[4] else {
             panic!("missing sessions")

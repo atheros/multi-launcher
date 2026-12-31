@@ -63,7 +63,7 @@ impl Launcher {
                     .ghost()
                     .small()
                     .icon(IconName::Plus)
-                    .tooltip(tr("New Terminal"))
+                    .tooltip_with_action(tr("New Terminal"), &Command::NewShell, Some("Launcher"))
                     .on_click(cx.listener(|app, _, win, cx| app.new_shell(None, win, cx))),
             )
             .child(
@@ -256,6 +256,7 @@ impl Launcher {
                     .when(active, |s| s.bg(rgb(SELECT)))
                     .when(!active, |s| s.hover(|s| s.bg(rgb(HOVER))))
                     .child(icon("square-terminal", if tab.live { RUN } else { DIM }))
+                    .when(tab.unread_failure, |s| s.child(dot(RED)))
                     .child(text(tab.title.clone()).flex_1())
                     .child(
                         icon_button(("close-tab", id), "close", close, MUTED).on_click(
@@ -272,14 +273,19 @@ impl Launcher {
                             app.rename_tab(id, win, cx);
                         }
                     }))
-                    .context_menu(move |mut menu, _, _| {
+                    .context_menu(move |mut menu, _, cx| {
                         for action in ["Rename…", "Duplicate", "Restart", close] {
                             if kill && matches!(action, "Duplicate" | "Restart") {
                                 continue;
                             }
                             let owner = owner.clone();
-                            menu = menu.item(PopupMenuItem::new(tr(action)).on_click(
-                                move |_, win, cx| {
+                            let title = if action == "Rename…" {
+                                menus::shortcut_label(tr(action), &Command::RenameShell, cx)
+                            } else {
+                                tr(action).to_owned()
+                            };
+                            menu =
+                                menu.item(PopupMenuItem::new(title).on_click(move |_, win, cx| {
                                     let _ = owner.update(cx, |app, cx| match action {
                                         "Rename…" => app.rename_tab(id, win, cx),
                                         "Duplicate" => {
@@ -291,8 +297,7 @@ impl Launcher {
                                         }
                                         _ => app.close_tab(id, action == "Restart", win, cx),
                                     });
-                                },
-                            ));
+                                }));
                         }
                         menu
                     }),
@@ -332,6 +337,7 @@ impl Launcher {
                 .child(text(tr("Open a shell in this project")))
                 .child(
                     button("launch-shell", "plus", tr("New Terminal"), ON_BLUE)
+                        .tooltip(command_tip(tr("New Terminal"), Command::NewShell))
                         .bg(rgb(BLUE))
                         .on_click(cx.listener(|app, _, win, cx| app.new_shell(None, win, cx))),
                 );
@@ -379,7 +385,7 @@ impl Launcher {
             );
         }
         controls = controls.child(
-            icon_button(
+            command_icon(
                 "maximize-terminal",
                 if self.panels.maximized {
                     "minimize"
@@ -388,6 +394,7 @@ impl Launcher {
                 },
                 tr("Maximize or restore"),
                 MUTED,
+                Command::Maximize,
             )
             .on_click(cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx))),
         );

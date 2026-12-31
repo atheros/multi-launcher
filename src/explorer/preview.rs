@@ -37,10 +37,19 @@ pub(super) fn load(repo: &Path, path: &Path) -> Result<Preview> {
             None => Preview::Binary(association::check(path)),
         });
     };
+    Ok(Preview::Image(load_image(file, format)?))
+}
+
+pub(crate) fn local_image(repo: &Path, path: &Path) -> Result<Arc<RenderImage>> {
+    let format = image_format(path).ok_or_else(|| anyhow::anyhow!(tr("Invalid image")))?;
+    load_image(checked_file(repo, path)?, format)
+}
+
+fn load_image(file: std::fs::File, format: ImageFormat) -> Result<Arc<RenderImage>> {
     let mut bytes = vec![];
     file.take(MAX_FILE + 1).read_to_end(&mut bytes)?;
     ensure!(bytes.len() as u64 <= MAX_FILE, tr(TOO_LARGE));
-    Ok(Preview::Image(Arc::new(decode(&bytes, format)?)))
+    Ok(Arc::new(decode(&bytes, format)?))
 }
 
 fn decode(bytes: &[u8], format: ImageFormat) -> Result<RenderImage> {

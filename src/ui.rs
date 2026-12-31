@@ -1,4 +1,5 @@
 mod image_view;
+mod markdown;
 mod profile_form;
 mod settings;
 mod setup;
@@ -34,6 +35,7 @@ const BLUE: Tone = Tone(0x78a9ff, 0x1555ac);
 const SELECT: Tone = Tone(0x233653, 0xd7e6ff);
 const RUN: Tone = Tone(0x50cfe6, 0x006678);
 const DIRTY: Tone = Tone(0xf2b962, 0x894d00);
+const GREEN: Tone = Tone(0x73c991, 0x287a37);
 const RED: Tone = Tone(0xff858d, 0xae2435);
 const ON_BLUE: Tone = Tone(0x0b1b31, 0xffffff);
 const BLUE_HOVER: Tone = Tone(0x9ac1ff, 0x103f85);
@@ -158,6 +160,29 @@ fn icon_button(
     button(id, glyph, "", color).tooltip(project_tip(hint))
 }
 
+fn command_icon(
+    id: impl Into<ElementId>,
+    glyph: &str,
+    hint: impl Into<String>,
+    color: Tone,
+    command: Command,
+) -> Stateful<Div> {
+    button(id, glyph, "", color).tooltip(command_tip(hint, command))
+}
+
+fn key_tip(
+    text: &'static str,
+    key: &'static str,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    move |win, cx| {
+        Tooltip::new(text)
+            .key_binding(Some(gpui_component::kbd::Kbd::new(
+                Keystroke::parse(key).unwrap(),
+            )))
+            .build(win, cx)
+    }
+}
+
 fn dot(color: Tone) -> Div {
     div()
         .size(px(7.))
@@ -167,7 +192,20 @@ fn dot(color: Tone) -> Div {
 }
 
 fn project_tip(text: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    let text = text.into();
+    tip(text.into(), None)
+}
+
+fn command_tip(
+    text: impl Into<String>,
+    command: Command,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    tip(text.into(), Some(command))
+}
+
+fn tip(
+    text: String,
+    command: Option<Command>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |win, cx| {
         // A hover timer can expire after the user has opened the row menu.
         if win
@@ -177,7 +215,11 @@ fn project_tip(text: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> Any
         {
             return cx.new(|_| EmptyView).into();
         }
-        Tooltip::new(text.clone()).build(win, cx)
+        Tooltip::new(text.clone())
+            .when_some(command.as_ref(), |tip, cmd| {
+                tip.action(cmd, Some("Launcher"))
+            })
+            .build(win, cx)
     }
 }
 
@@ -209,7 +251,7 @@ fn expand_slot(folder: bool, expanded: bool) -> Div {
     })
 }
 
-fn copy_item(label: &'static str, value: String) -> PopupMenuItem {
+fn copy_item(label: impl Into<SharedString>, value: String) -> PopupMenuItem {
     PopupMenuItem::new(label)
         .icon(IconName::Copy)
         .on_click(move |_, _, cx| {
@@ -240,14 +282,20 @@ impl Launcher {
             .child(div().flex_1())
             .when(self.panels.maximized, |el| {
                 el.child(
-                    button("restore", "minimize", tr("Restore Panels"), BLUE).on_click(
-                        cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx)),
-                    ),
+                    button("restore", "minimize", tr("Restore Panels"), BLUE)
+                        .tooltip(command_tip(tr("Restore Panels"), Command::Maximize))
+                        .on_click(
+                            cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx)),
+                        ),
                 )
             })
             .child(
                 row()
                     .id("live")
+                    .tooltip(command_tip(
+                        tr("Running Projects"),
+                        Command::Tab(Filter::Running),
+                    ))
                     .gap_1()
                     .px_2()
                     .h_full()
@@ -357,6 +405,11 @@ impl Launcher {
                             Button::new("add-folder")
                                 .icon(IconName::Plus)
                                 .label(tr("Add folder"))
+                                .tooltip_with_action(
+                                    tr("Add Project Folder"),
+                                    &Command::Add,
+                                    Some("Launcher"),
+                                )
                                 .on_click(move |_, _, cx| {
                                     owner.update(cx, |app, cx| app.add_folder(cx))
                                 }),
@@ -379,6 +432,31 @@ impl Launcher {
         let count = self.sessions.values().filter(|s| s.live).count();
         let scanning = self.scanning;
         let tree_view = self.tree_tabs.contains(&self.filter);
+        let mut failures = HashSet::new();
+        for path in self
+            .sessions
+            .iter()
+            .filter(|(_, s)| s.unread_failure)
+            .map(|(k, _)| &k.0)
+            .chain(
+                self.terminals
+                    .tabs
+                    .values()
+                    .filter(|t| t.unread_failure)
+                    .map(|t| &t.path),
+            )
+            .chain(
+                self.repositories
+                    .iter()
+                    .filter(|(_, r)| r.unread_failure)
+                    .map(|(path, _)| path),
+            )
+        {
+            failures.insert(path.clone());
+            if tree_view {
+                failures.extend(path.ancestors().skip(1).map(PathBuf::from));
+            }
+        }
         let empty = self.tree.read(cx).entry(0).is_none();
         let owner = cx.weak_entity();
         let menu_owner = owner.clone();
@@ -431,7 +509,13 @@ impl Launcher {
                 line = line.child(expand_slot(entry.is_folder(), entry.is_expanded()));
             }
             line = line
-                .child(hint_icon("kind", glyph, tint, 15., description))
+                .child(
+                    hint_icon("kind", glyph, tint, 15., description)
+                        .relative()
+                        .when(failures.contains(path), |s| {
+                            s.child(dot(RED).absolute().top_0().right_0())
+                        }),
+                )
                 .child(
                     text(item.label.clone())
                         .text_size(px(13.))
@@ -479,9 +563,9 @@ impl Launcher {
             } else if node.repo.is_some() {
                 line = line.child(hint_icon(
                     "live",
-                    "square",
-                    DIM,
-                    13.,
+                    "zzz",
+                    MUTED,
+                    16.,
                     tr("Idle · No scripts running"),
                 ));
             }
@@ -529,6 +613,7 @@ impl Launcher {
                 menu = menu
                     .item(
                         PopupMenuItem::new(label)
+                            .action(Box::new(Command::Favorite))
                             .icon(glyph)
                             .on_click(move |_, _, cx| {
                                 let _ = owner
@@ -540,6 +625,7 @@ impl Launcher {
             let folder = path.clone();
             menu = menu.item(
                 PopupMenuItem::new(tr(menus::OPEN_FOLDER))
+                    .action(Box::new(Command::Folder))
                     .icon(IconName::FolderOpen)
                     .on_click(move |_, _, cx| cx.open_with_system(&folder)),
             );
@@ -549,16 +635,25 @@ impl Launcher {
             ] {
                 let target = path.clone();
                 let owner = menu_owner.clone();
-                menu = menu.item(PopupMenuItem::new(title).on_click(move |_, _, cx| {
-                    let _ = owner.update(cx, |app, cx| {
-                        app.open_tool(&target, editor);
-                        cx.notify();
-                    });
-                }));
+                menu = menu.item(
+                    PopupMenuItem::new(title)
+                        .action(Box::new(if editor {
+                            Command::Editor
+                        } else {
+                            Command::Terminal
+                        }))
+                        .on_click(move |_, _, cx| {
+                            let _ = owner.update(cx, |app, cx| {
+                                app.open_tool(&target, editor);
+                                cx.notify();
+                            });
+                        }),
+                );
             }
-            menu = menu
-                .separator()
-                .item(copy_item(tr("Copy Path"), path.display().to_string()));
+            menu = menu.separator().item(
+                copy_item(tr("Copy Path"), path.display().to_string())
+                    .action(Box::new(Command::CopyPath)),
+            );
             if let Some(repo) = &node.repo {
                 let owner = menu_owner.clone();
                 let target = path.clone();
@@ -582,10 +677,10 @@ impl Launcher {
                                 .icon(IconName::Folder)
                                 .on_click(move |_, _, cx| cx.open_with_system(&root)),
                         )
-                        .item(copy_item(
-                            tr("Copy Repository Path"),
-                            repo.display().to_string(),
-                        ));
+                        .item(
+                            copy_item(tr("Copy Repository Path"), repo.display().to_string())
+                                .action(Box::new(Command::CopyRepo)),
+                        );
                 }
                 if let Some(link) = app.github.get(repo) {
                     let url = link.clone();
@@ -593,10 +688,14 @@ impl Launcher {
                         .separator()
                         .item(
                             PopupMenuItem::new(tr("Open on GitHub"))
+                                .action(Box::new(Command::Github))
                                 .icon(IconName::Github)
                                 .on_click(move |_, _, cx| cx.open_url(&url)),
                         )
-                        .item(copy_item(tr("Copy GitHub URL"), link.clone()));
+                        .item(
+                            copy_item(tr("Copy GitHub URL"), link.clone())
+                                .action(Box::new(Command::CopyUrl)),
+                        );
                 }
             }
             menu
@@ -612,7 +711,7 @@ impl Launcher {
                     .child(text(tr("Projects")).font_weight(FontWeight::SEMIBOLD))
                     .child(div().flex_1())
                     .child(
-                        icon_button(
+                        command_icon(
                             "scan",
                             "refresh-cw",
                             if scanning {
@@ -621,6 +720,7 @@ impl Launcher {
                                 tr("Rescan Projects")
                             },
                             if scanning { BLUE } else { MUTED },
+                            Command::Scan,
                         )
                         .on_click(
                             cx.listener(|app, _, win, cx| app.execute(Command::Scan, win, cx)),
@@ -658,13 +758,15 @@ impl Launcher {
             .child(
                 div().px_3().child(
                     Input::new(&self.search)
-                        .prefix(hint_icon(
-                            "find",
-                            "search",
-                            MUTED,
-                            15.,
-                            tr("Find a project by name or path"),
-                        ))
+                        .prefix(
+                            row()
+                                .id("find")
+                                .child(icon("search", MUTED).size(px(15.)))
+                                .tooltip(command_tip(
+                                    tr("Find a project by name or path"),
+                                    Command::FindProject,
+                                )),
+                        )
                         .cleanable(true),
                 ),
             )
@@ -680,6 +782,7 @@ impl Launcher {
                         let selected = filter == self.filter;
                         row()
                             .id(title)
+                            .tooltip(command_tip(title, Command::Tab(filter)))
                             .flex_1()
                             .h(px(27.))
                             .rounded_md()
@@ -743,17 +846,28 @@ impl Launcher {
             .child(
                 bar()
                     .child(text(tr("Scripts")).font_weight(FontWeight::SEMIBOLD))
-                    .child(muted(self.scripts.len().to_string()))
+                    .child(muted(
+                        self.scripts
+                            .iter()
+                            .filter(|(task, _)| *task != package::Task::Install)
+                            .count()
+                            .to_string(),
+                    ))
                     .child(div().flex_1())
                     .child(
-                        icon_button("reload", "refresh-cw", tr("Refresh Scripts"), MUTED).on_click(
-                            cx.listener(|app, _, _, cx| {
-                                app.notice.clear();
-                                if let Some(path) = app.selected.clone() {
-                                    app.select(path, cx);
-                                }
-                            }),
-                        ),
+                        command_icon(
+                            "reload",
+                            "refresh-cw",
+                            tr("Refresh Scripts"),
+                            MUTED,
+                            Command::Refresh,
+                        )
+                        .on_click(cx.listener(|app, _, _, cx| {
+                            app.notice.clear();
+                            if let Some(path) = app.selected.clone() {
+                                app.select(path, cx);
+                            }
+                        })),
                     ),
             )
             .child(
@@ -780,9 +894,13 @@ impl Launcher {
                             .map(|(index, (name, command))| {
                                 let key = Key(path.clone(), name.clone());
                                 let live = self.sessions.get(&key).is_some_and(|s| s.live);
+                                let failed =
+                                    self.sessions.get(&key).is_some_and(|s| s.unread_failure);
                                 let active = self.key().as_ref() == Some(&key);
                                 let target = key.clone();
                                 let definition = command.clone();
+                                let run = self.run_command(&key);
+                                let install = key.1 == package::Task::Install;
                                 let owner = cx.weak_entity();
                                 let ready =
                                     self.sessions.get(&key).is_some_and(|s| s.console.is_some());
@@ -799,9 +917,18 @@ impl Launcher {
                                         col()
                                             .flex_1()
                                             .gap_1()
-                                            .child(row().when(live, |s| s.child(dot(RUN))).child(
-                                                text(name.clone()).font_weight(FontWeight::MEDIUM),
-                                            ))
+                                            .child(
+                                                row()
+                                                    .when(install, |r| {
+                                                        r.child(icon("npm", RED).size(px(22.)))
+                                                    })
+                                                    .when(live, |s| s.child(dot(RUN)))
+                                                    .when(failed, |s| s.child(dot(RED)))
+                                                    .child(
+                                                        text(name.to_string())
+                                                            .font_weight(FontWeight::MEDIUM),
+                                                    ),
+                                            )
                                             .child(muted(command.clone())),
                                     )
                                     .child(
@@ -811,6 +938,9 @@ impl Launcher {
                                             "",
                                             if live { RUN } else { BLUE },
                                         )
+                                        .when(!live, |b| {
+                                            b.tooltip(command_tip(tr("Run Script"), Command::Run))
+                                        })
                                         .on_click(
                                             cx.listener(move |app, _, win, cx| {
                                                 cx.stop_propagation();
@@ -839,6 +969,7 @@ impl Launcher {
                                                 let key = target.clone();
                                                 let owner = owner.clone();
                                                 PopupMenuItem::new(title)
+                                                    .action(Box::new(cmd.clone()))
                                                     .disabled(disabled)
                                                     .on_click(move |_, win, cx| {
                                                         let _ = owner.update(cx, |app, cx| {
@@ -859,14 +990,13 @@ impl Launcher {
                                             ))
                                             .item(action(tr("Stop"), Command::Stop, !live))
                                             .separator()
-                                            .item(copy_item(
-                                                tr("Copy Run Command"),
-                                                format!("npm run {}", target.1),
-                                            ))
-                                            .item(copy_item(
-                                                tr("Copy Script Definition"),
-                                                definition.clone(),
-                                            ))
+                                            .item(copy_item(tr("Copy Run Command"), run.clone()))
+                                            .when(!install, |menu| {
+                                                menu.item(copy_item(
+                                                    tr("Copy Script Definition"),
+                                                    definition.clone(),
+                                                ))
+                                            })
                                             .separator()
                                             .item(
                                                 action(
@@ -934,6 +1064,16 @@ impl Launcher {
                     }),
             )
     }
+    fn run_command(&self, key: &Key) -> String {
+        let manager = self
+            .sessions
+            .get(key)
+            .map(|s| s.manager)
+            .or_else(|| self.script_cache.get(&key.0).map(|p| p.manager))
+            .unwrap_or("npm");
+        key.1.command(manager)
+    }
+
     fn console(&self, cx: &mut Context<Self>) -> Div {
         if let Some(repo) = self.repo()
             && let Some(state) = self.repositories.get(repo).filter(|s| s.show)
@@ -952,7 +1092,7 @@ impl Launcher {
         };
         let session = self.sessions.get(&key);
         let live = session.is_some_and(|s| s.live);
-        let cmd = format!("npm run {}", key.1);
+        let cmd = self.run_command(&key);
         let mut controls = bar()
             .child(icon("square-terminal", MUTED))
             .child(text(cmd.clone()).flex_1().font_weight(FontWeight::MEDIUM))
@@ -965,25 +1105,27 @@ impl Launcher {
             });
         if live {
             if session.unwrap().console.is_some() {
-                for (action, glyph, color) in
-                    [("Stop", "square", WHITE), ("Restart", "rotate-cw", BLUE)]
-                {
+                for (action, glyph, color, command) in [
+                    ("Stop", "square", WHITE, Command::Stop),
+                    ("Restart", "rotate-cw", BLUE, Command::Restart),
+                ] {
                     let id = key.clone();
-                    controls =
-                        controls.child(icon_button(action, glyph, tr(action), color).on_click(
+                    controls = controls.child(
+                        command_icon(action, glyph, tr(action), color, command).on_click(
                             cx.listener(move |app, _, _, cx| app.control(id.clone(), action, cx)),
-                        ));
+                        ),
+                    );
                 }
             }
         } else if session.is_some() {
             let id = key.clone();
             controls = controls.child(
-                icon_button("rerun", "play", tr("Run again"), BLUE)
+                command_icon("rerun", "play", tr("Run again"), BLUE, Command::Run)
                     .on_click(cx.listener(move |app, _, win, cx| app.start(id.clone(), win, cx))),
             );
         }
         controls = controls.child(
-            icon_button(
+            command_icon(
                 "maximize",
                 if self.panels.maximized {
                     "minimize"
@@ -996,6 +1138,7 @@ impl Launcher {
                     tr("Maximize terminal")
                 },
                 MUTED,
+                Command::Maximize,
             )
             .on_click(cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx))),
         );
@@ -1034,14 +1177,24 @@ impl Launcher {
                     )
                     .child(muted(command))
                     .child(
-                        button("run", "play", tr("Run Script"), ON_BLUE)
-                            .bg(rgb(BLUE))
-                            .px_4()
-                            .h(px(34.))
-                            .mt_2()
-                            .on_click(
-                                cx.listener(move |app, _, win, cx| app.start(key.clone(), win, cx)),
-                            ),
+                        button(
+                            "run",
+                            "play",
+                            if key.1 == package::Task::Install {
+                                tr("Install dependencies")
+                            } else {
+                                tr("Run Script")
+                            },
+                            ON_BLUE,
+                        )
+                        .tooltip(command_tip(tr("Run Script"), Command::Run))
+                        .bg(rgb(BLUE))
+                        .px_4()
+                        .h(px(34.))
+                        .mt_2()
+                        .on_click(
+                            cx.listener(move |app, _, win, cx| app.start(key.clone(), win, cx)),
+                        ),
                     ),
             );
         }
@@ -1190,8 +1343,6 @@ impl Launcher {
         }
         let tint = if busy.is_some() {
             RUN
-        } else if state.is_some_and(|s| s.failed) {
-            RED
         } else if state.is_some_and(|s| s.show) {
             BLUE
         } else {
@@ -1204,6 +1355,13 @@ impl Launcher {
                 tr("Toggle Git console"),
                 tint,
             )
+            .relative()
+            .when(state.is_some_and(|s| s.unread_failure), |s| {
+                s.child(dot(RED).absolute().top_0().right_0())
+            })
+            .when(busy.is_some(), |s| {
+                s.child(dot(GREEN).absolute().bottom_0().right_0())
+            })
             .on_click(cx.listener(|app, _, _, cx| {
                 if let Some(repo) = app.repo().cloned() {
                     let state = app.repositories.entry(repo).or_default();
@@ -1258,21 +1416,61 @@ impl Launcher {
                     .when(state.lines.is_empty(), |el| {
                         el.child(muted(tr("No Git operations yet.")))
                     })
-                    .children(state.lines.iter().map(|line| {
-                        div()
-                            .text_color(rgb(if line.starts_with("$ ") {
-                                BLUE
-                            } else if line.contains("failed")
-                                || line.starts_with("fatal:")
-                                || line.starts_with("error:")
-                            {
-                                RED
-                            } else {
-                                WHITE
-                            }))
-                            .child(line.clone())
+                    .children(state.lines.iter().filter_map(|line| {
+                        match line {
+                            git::Output::Exit(code) => {
+                                (!self.workspace.hide_exit_codes).then(|| {
+                                    div()
+                                        .text_center()
+                                        .text_color(rgb(if *code == 0 { GREEN } else { RED }))
+                                        .child(runner::exit_line(*code, 32))
+                                })
+                            }
+                            git::Output::Text(line) => Some(
+                                div()
+                                    .text_color(rgb(if line.starts_with("$ ") {
+                                        BLUE
+                                    } else if line.contains("failed")
+                                        || line.starts_with("fatal:")
+                                        || line.starts_with("error:")
+                                    {
+                                        RED
+                                    } else {
+                                        WHITE
+                                    }))
+                                    .child(line.clone()),
+                            ),
+                        }
                     })),
             )
+    }
+
+    // Match main_content: Git output covers the current tool, and a split shows both tabs.
+    fn mark_output_seen(&mut self) {
+        if let Some(repo) = self.repo().cloned()
+            && let Some(state) = self.repositories.get_mut(&repo)
+            && state.show
+        {
+            state.unread_failure = false;
+        } else if let Some(key) = self.key()
+            && let Some(session) = self.sessions.get_mut(&key)
+        {
+            session.unread_failure = false;
+        } else if let Some(id) = self.active_tab() {
+            let pair = self
+                .selected
+                .as_ref()
+                .and_then(|path| self.terminals.splits.get(path));
+            for id in pair
+                .map_or([Some(id), None], |p| [Some(p.first), Some(p.second)])
+                .into_iter()
+                .flatten()
+            {
+                if let Some(tab) = self.terminals.tabs.get_mut(&id) {
+                    tab.unread_failure = false;
+                }
+            }
+        }
     }
 
     fn details(&self, compact: bool, cx: &mut Context<Self>) -> Div {
@@ -1290,6 +1488,7 @@ impl Launcher {
                 }))
                 .child(
                     button("empty-add", "plus", tr("Add folder"), BLUE)
+                        .tooltip(command_tip(tr("Add Project Folder"), Command::Add))
                         .on_click(cx.listener(|app, _, _, cx| app.add_folder(cx))),
                 );
         };
@@ -1305,6 +1504,51 @@ impl Launcher {
             .get(path)
             .map(|node| node.label.clone())
             .unwrap_or_else(|| projects::name(path));
+        let folder = path.clone();
+        let remotes = self
+            .repo()
+            .and_then(|r| self.repositories.get(r))
+            .map(|r| r.remotes.clone())
+            .unwrap_or_default();
+        let actions = Button::new("project-actions")
+            .ghost()
+            .small()
+            .icon(IconName::Ellipsis)
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, win, cx| {
+                let target = folder.clone();
+                let mut menu = menu.item(
+                    PopupMenuItem::new(tr(menus::OPEN_FOLDER))
+                        .action(Box::new(Command::Folder))
+                        .icon(IconName::FolderOpen)
+                        .on_click(move |_, _, cx| cx.open_with_system(&target)),
+                );
+                if let Some(url) = projects::origin_github(&remotes) {
+                    menu = menu.item(
+                        PopupMenuItem::new(tr("Open on GitHub"))
+                            .action(Box::new(Command::Github))
+                            .icon(IconName::Github)
+                            .on_click(move |_, _, cx| cx.open_url(&url)),
+                    );
+                }
+                menu = menu.separator().item(
+                    copy_item(tr("Copy Path"), folder.display().to_string())
+                        .action(Box::new(Command::CopyPath)),
+                );
+                let title = tr("Copy Git Remote");
+                match remotes.as_slice() {
+                    [] => menu,
+                    [(_, url)] => menu.item(copy_item(title, url.clone())),
+                    _ => {
+                        let choices = remotes.clone();
+                        menu.submenu(title, win, cx, move |mut sub, _, _| {
+                            for (name, url) in &choices {
+                                sub = sub.item(copy_item(name.clone(), url.clone()));
+                            }
+                            sub
+                        })
+                    }
+                }
+            });
         let title = bar()
             .h(px(57.))
             .bg(rgb(PANEL))
@@ -1316,15 +1560,25 @@ impl Launcher {
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_size(px(16.)),
                     )
-                    .child(muted(path.display().to_string())),
+                    .child(
+                        row()
+                            .gap_1()
+                            .child(muted(path.display().to_string()))
+                            .child(actions),
+                    ),
             )
             .child(
-                icon_button("pin", glyph, action, if active { BLUE } else { MUTED }).on_click(
-                    cx.listener(|app, _, _, cx| {
-                        let path = app.selected.clone().unwrap();
-                        app.toggle_active(path, cx);
-                    }),
-                ),
+                command_icon(
+                    "pin",
+                    glyph,
+                    action,
+                    if active { BLUE } else { MUTED },
+                    Command::Favorite,
+                )
+                .on_click(cx.listener(|app, _, _, cx| {
+                    let path = app.selected.clone().unwrap();
+                    app.toggle_active(path, cx);
+                })),
             );
         let details = col()
             .size_full()
@@ -1360,6 +1614,9 @@ impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(step) = self.setup {
             return self.setup_view(step, cx);
+        }
+        if window.is_window_active() && !window.has_active_dialog(cx) {
+            self.mark_output_seen();
         }
         if self.finding.is_some()
             && (self.finding != self.current_console() || self.find_console().is_none())
@@ -1593,21 +1850,23 @@ impl Launcher {
                 "0 / 0".into()
             }))
             .child(
-                icon_button("prev", "chevron-up", tr("Previous match"), WHITE)
+                button("prev", "chevron-up", "", WHITE)
+                    .tooltip(key_tip(tr("Previous match"), "shift-enter"))
                     .on_click(cx.listener(|app, _, _, cx| app.step_match(true, cx))),
             )
             .child(
-                icon_button("next", "chevron-down", tr("Next match"), WHITE)
+                button("next", "chevron-down", "", WHITE)
+                    .tooltip(key_tip(tr("Next match"), "enter"))
                     .on_click(cx.listener(|app, _, _, cx| app.step_match(false, cx))),
             )
             .child(
-                icon_button("close-find", "close", tr("Close search"), MUTED).on_click(
-                    cx.listener(move |app, _, win, cx| {
+                button("close-find", "close", "", MUTED)
+                    .tooltip(key_tip(tr("Close search"), "escape"))
+                    .on_click(cx.listener(move |app, _, win, cx| {
                         app.clear_find(cx);
                         focus.focus(win, cx);
                         cx.notify();
-                    }),
-                ),
+                    })),
             )
     }
 }
@@ -1640,7 +1899,7 @@ impl Launcher {
                 .overflow_y_scrollbar()
                 .children(keys.iter().enumerate().map(|(i, key)| {
                     let path = key.0.display().to_string();
-                    let command = format!("npm run {}", key.1);
+                    let command = launcher.read(cx).run_command(key);
                     col()
                         .id(("quit-script", i))
                         .h(px(54.))

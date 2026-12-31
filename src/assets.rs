@@ -5,6 +5,9 @@ use std::borrow::Cow;
 gpui_kit_assets::icon_assets!(
     WorkspaceIcons,
     [
+        Keyboard,
+        Pencil,
+        Eye,
         FilePlay,
         Files,
         GitCompare,
@@ -23,6 +26,12 @@ pub struct LauncherAssets;
 
 impl AssetSource for LauncherAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if path == "icons/npm.svg" {
+            return Ok(Some(Cow::Borrowed(include_bytes!("../assets/npm.svg"))));
+        }
+        if path == "icons/zzz.svg" {
+            return Ok(Some(Cow::Borrowed(include_bytes!("../assets/zzz.svg"))));
+        }
         if let Some(svg) = WorkspaceIcons.load(path)? {
             return Ok(Some(svg));
         }
@@ -47,6 +56,11 @@ mod tests {
         let renderer = SvgRenderer::new(Arc::new(LauncherAssets));
         for name in [
             "square-terminal",
+            "npm",
+            "zzz",
+            "keyboard",
+            "pencil",
+            "eye",
             "file-play",
             "files",
             "git-compare",

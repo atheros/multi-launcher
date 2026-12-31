@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 #[derive(Default)]
 pub struct Repository {
+    pub remotes: Vec<(String, String)>,
     pub summary: Option<Arc<git::Summary>>,
     pub draft: Option<Entity<TextareaState>>,
     pub collapsed: [bool; 2],
@@ -13,16 +14,17 @@ pub struct Repository {
     pub busy: Option<Action>,
     pub show: bool,
     pub failed: bool,
-    pub lines: std::collections::VecDeque<String>,
+    pub unread_failure: bool,
+    pub lines: std::collections::VecDeque<git::Output>,
     pub scroll: ScrollHandle,
 }
 
 impl Repository {
-    fn append(&mut self, line: String) {
+    fn append(&mut self, line: impl Into<git::Output>) {
         if self.lines.len() >= 500 {
             self.lines.pop_front();
         }
-        self.lines.push_back(line.chars().take(2048).collect());
+        self.lines.push_back(line.into());
         self.scroll.scroll_to_bottom();
     }
 }
@@ -79,11 +81,19 @@ impl Launcher {
         {
             return;
         }
+        let files = self.explorer.mode == Mode::Files;
         self.detail_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(delay).await;
             let path = repo.clone();
-            let result = cx
-                .background_spawn(async move { git::summary(&path) })
+            let (result, remotes) = cx
+                .background_spawn(async move {
+                    let summary = if files {
+                        git::file_summary(&path)
+                    } else {
+                        git::summary(&path)
+                    };
+                    (summary, projects::remotes(&path))
+                })
                 .await;
             let _ = this.update(cx, |app, cx| {
                 app.detail_task = None;
@@ -91,6 +101,7 @@ impl Launcher {
                     return;
                 }
                 let state = app.repositories.entry(repo.clone()).or_default();
+                state.remotes = remotes;
                 match result {
                     Ok(summary) => {
                         app.git.insert(repo, Some(summary.dirty()));
@@ -169,6 +180,7 @@ impl Launcher {
                 let state = app.repositories.get_mut(&repo).unwrap();
                 let action = state.busy.take().unwrap();
                 state.failed = !matches!(outcome, Ok(git::Outcome::Complete));
+                state.unread_failure |= state.failed;
                 if local && state.failed {
                     state.show = true;
                 }
