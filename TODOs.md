@@ -1,9 +1,3 @@
-- [x] Introduce develop branch, make sure it's builds are validated, including PRs to develop.
-- [x] In the scripts section of a package.json project, we need an option to run package installs. I was thinking of having it at the bottom of the scripts with an NPM icon. Would be great if we could use proper package manager to install it (npm, yarn classic, yarn, bun, pnpm) and maybe honor nvmrc settings (for both, install and run). Also running using correct runner would be great. This can be split into multiple features if advised.
-- [x] Let's add a visually distinctive line to the terminals with "Exit code X" in the middle at the end of a command that was run in the terminal (runners, git, installs, etc.), so we can clearly see if something ended. Non-zero exit codes could have distinctive colors. Enabling this could be a setting (default on).
-- [x] Next to the path in the project toolbar, there should be a "..." button that opens a dropdown with: open folder (in system file manager), open github (if remote has github origin), copy path, copy git remote (if multiple, show submenu which remote to copy)
-- [x] In the Projects → All tree view (and other views, if needed), sort folders and Git repositories together alphabetically by name (case-insensitive) within each parent directory (git repos are still folders after all).
-- [x] Show all files and folders in the Files browser, including those ignored by Git. Use WebStorm-style colors for added, modified, and ignored files, and keep the default text color for unchanged files.
-- [x] Add zZz icon to projects instead of square, when nothing is running there.
-- [x] In the projects view and scripts view and toolbar of the project, we could mark where we can find failed runs with a red dot near the icon. Clear it when user sees the content of the console. Green dot could be visible on the toolbar icons if there is something running.
-- [x] Add markdown preview, with a switch in the toolbar (between preview and edit). See best option for our UI kit.
+- [x] Every button / menu item that has a keyboard shortcut should display said shortcut.
+- [ ] Add keyboard rebinding/configuration to settings. If possible, reuse our UI's kit components/layouts if such exists. Warn on conflict and remove other bindings in such case. Follow best practices. Make sure to include reset option.
+- [ ] Use icons for switching between edit and preview of markdown files with text tooltips.

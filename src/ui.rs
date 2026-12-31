@@ -160,6 +160,29 @@ fn icon_button(
     button(id, glyph, "", color).tooltip(project_tip(hint))
 }
 
+fn command_icon(
+    id: impl Into<ElementId>,
+    glyph: &str,
+    hint: impl Into<String>,
+    color: Tone,
+    command: Command,
+) -> Stateful<Div> {
+    button(id, glyph, "", color).tooltip(command_tip(hint, command))
+}
+
+fn key_tip(
+    text: &'static str,
+    key: &'static str,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    move |win, cx| {
+        Tooltip::new(text)
+            .key_binding(Some(gpui_component::kbd::Kbd::new(
+                Keystroke::parse(key).unwrap(),
+            )))
+            .build(win, cx)
+    }
+}
+
 fn dot(color: Tone) -> Div {
     div()
         .size(px(7.))
@@ -169,7 +192,20 @@ fn dot(color: Tone) -> Div {
 }
 
 fn project_tip(text: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    let text = text.into();
+    tip(text.into(), None)
+}
+
+fn command_tip(
+    text: impl Into<String>,
+    command: Command,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    tip(text.into(), Some(command))
+}
+
+fn tip(
+    text: String,
+    command: Option<Command>,
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |win, cx| {
         // A hover timer can expire after the user has opened the row menu.
         if win
@@ -179,7 +215,11 @@ fn project_tip(text: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> Any
         {
             return cx.new(|_| EmptyView).into();
         }
-        Tooltip::new(text.clone()).build(win, cx)
+        Tooltip::new(text.clone())
+            .when_some(command.as_ref(), |tip, cmd| {
+                tip.action(cmd, Some("Launcher"))
+            })
+            .build(win, cx)
     }
 }
 
@@ -242,14 +282,20 @@ impl Launcher {
             .child(div().flex_1())
             .when(self.panels.maximized, |el| {
                 el.child(
-                    button("restore", "minimize", tr("Restore Panels"), BLUE).on_click(
-                        cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx)),
-                    ),
+                    button("restore", "minimize", tr("Restore Panels"), BLUE)
+                        .tooltip(command_tip(tr("Restore Panels"), Command::Maximize))
+                        .on_click(
+                            cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx)),
+                        ),
                 )
             })
             .child(
                 row()
                     .id("live")
+                    .tooltip(command_tip(
+                        tr("Running Projects"),
+                        Command::Tab(Filter::Running),
+                    ))
                     .gap_1()
                     .px_2()
                     .h_full()
@@ -359,6 +405,11 @@ impl Launcher {
                             Button::new("add-folder")
                                 .icon(IconName::Plus)
                                 .label(tr("Add folder"))
+                                .tooltip_with_action(
+                                    tr("Add Project Folder"),
+                                    &Command::Add,
+                                    Some("Launcher"),
+                                )
                                 .on_click(move |_, _, cx| {
                                     owner.update(cx, |app, cx| app.add_folder(cx))
                                 }),
@@ -562,6 +613,7 @@ impl Launcher {
                 menu = menu
                     .item(
                         PopupMenuItem::new(label)
+                            .action(Box::new(Command::Favorite))
                             .icon(glyph)
                             .on_click(move |_, _, cx| {
                                 let _ = owner
@@ -573,6 +625,7 @@ impl Launcher {
             let folder = path.clone();
             menu = menu.item(
                 PopupMenuItem::new(tr(menus::OPEN_FOLDER))
+                    .action(Box::new(Command::Folder))
                     .icon(IconName::FolderOpen)
                     .on_click(move |_, _, cx| cx.open_with_system(&folder)),
             );
@@ -645,7 +698,7 @@ impl Launcher {
                     .child(text(tr("Projects")).font_weight(FontWeight::SEMIBOLD))
                     .child(div().flex_1())
                     .child(
-                        icon_button(
+                        command_icon(
                             "scan",
                             "refresh-cw",
                             if scanning {
@@ -654,6 +707,7 @@ impl Launcher {
                                 tr("Rescan Projects")
                             },
                             if scanning { BLUE } else { MUTED },
+                            Command::Scan,
                         )
                         .on_click(
                             cx.listener(|app, _, win, cx| app.execute(Command::Scan, win, cx)),
@@ -691,13 +745,15 @@ impl Launcher {
             .child(
                 div().px_3().child(
                     Input::new(&self.search)
-                        .prefix(hint_icon(
-                            "find",
-                            "search",
-                            MUTED,
-                            15.,
-                            tr("Find a project by name or path"),
-                        ))
+                        .prefix(
+                            row()
+                                .id("find")
+                                .child(icon("search", MUTED).size(px(15.)))
+                                .tooltip(command_tip(
+                                    tr("Find a project by name or path"),
+                                    Command::FindProject,
+                                )),
+                        )
                         .cleanable(true),
                 ),
             )
@@ -713,6 +769,7 @@ impl Launcher {
                         let selected = filter == self.filter;
                         row()
                             .id(title)
+                            .tooltip(command_tip(title, Command::Tab(filter)))
                             .flex_1()
                             .h(px(27.))
                             .rounded_md()
@@ -785,14 +842,19 @@ impl Launcher {
                     ))
                     .child(div().flex_1())
                     .child(
-                        icon_button("reload", "refresh-cw", tr("Refresh Scripts"), MUTED).on_click(
-                            cx.listener(|app, _, _, cx| {
-                                app.notice.clear();
-                                if let Some(path) = app.selected.clone() {
-                                    app.select(path, cx);
-                                }
-                            }),
-                        ),
+                        command_icon(
+                            "reload",
+                            "refresh-cw",
+                            tr("Refresh Scripts"),
+                            MUTED,
+                            Command::Refresh,
+                        )
+                        .on_click(cx.listener(|app, _, _, cx| {
+                            app.notice.clear();
+                            if let Some(path) = app.selected.clone() {
+                                app.select(path, cx);
+                            }
+                        })),
                     ),
             )
             .child(
@@ -863,6 +925,9 @@ impl Launcher {
                                             "",
                                             if live { RUN } else { BLUE },
                                         )
+                                        .when(!live, |b| {
+                                            b.tooltip(command_tip(tr("Run Script"), Command::Run))
+                                        })
                                         .on_click(
                                             cx.listener(move |app, _, win, cx| {
                                                 cx.stop_propagation();
@@ -891,6 +956,7 @@ impl Launcher {
                                                 let key = target.clone();
                                                 let owner = owner.clone();
                                                 PopupMenuItem::new(title)
+                                                    .action(Box::new(cmd.clone()))
                                                     .disabled(disabled)
                                                     .on_click(move |_, win, cx| {
                                                         let _ = owner.update(cx, |app, cx| {
@@ -1026,25 +1092,27 @@ impl Launcher {
             });
         if live {
             if session.unwrap().console.is_some() {
-                for (action, glyph, color) in
-                    [("Stop", "square", WHITE), ("Restart", "rotate-cw", BLUE)]
-                {
+                for (action, glyph, color, command) in [
+                    ("Stop", "square", WHITE, Command::Stop),
+                    ("Restart", "rotate-cw", BLUE, Command::Restart),
+                ] {
                     let id = key.clone();
-                    controls =
-                        controls.child(icon_button(action, glyph, tr(action), color).on_click(
+                    controls = controls.child(
+                        command_icon(action, glyph, tr(action), color, command).on_click(
                             cx.listener(move |app, _, _, cx| app.control(id.clone(), action, cx)),
-                        ));
+                        ),
+                    );
                 }
             }
         } else if session.is_some() {
             let id = key.clone();
             controls = controls.child(
-                icon_button("rerun", "play", tr("Run again"), BLUE)
+                command_icon("rerun", "play", tr("Run again"), BLUE, Command::Run)
                     .on_click(cx.listener(move |app, _, win, cx| app.start(id.clone(), win, cx))),
             );
         }
         controls = controls.child(
-            icon_button(
+            command_icon(
                 "maximize",
                 if self.panels.maximized {
                     "minimize"
@@ -1057,6 +1125,7 @@ impl Launcher {
                     tr("Maximize terminal")
                 },
                 MUTED,
+                Command::Maximize,
             )
             .on_click(cx.listener(|app, _, win, cx| app.execute(Command::Maximize, win, cx))),
         );
@@ -1105,6 +1174,7 @@ impl Launcher {
                             },
                             ON_BLUE,
                         )
+                        .tooltip(command_tip(tr("Run Script"), Command::Run))
                         .bg(rgb(BLUE))
                         .px_4()
                         .h(px(34.))
@@ -1405,6 +1475,7 @@ impl Launcher {
                 }))
                 .child(
                     button("empty-add", "plus", tr("Add folder"), BLUE)
+                        .tooltip(command_tip(tr("Add Project Folder"), Command::Add))
                         .on_click(cx.listener(|app, _, _, cx| app.add_folder(cx))),
                 );
         };
@@ -1434,6 +1505,7 @@ impl Launcher {
                 let target = folder.clone();
                 let mut menu = menu.item(
                     PopupMenuItem::new(tr(menus::OPEN_FOLDER))
+                        .action(Box::new(Command::Folder))
                         .icon(IconName::FolderOpen)
                         .on_click(move |_, _, cx| cx.open_with_system(&target)),
                 );
@@ -1481,12 +1553,17 @@ impl Launcher {
                     ),
             )
             .child(
-                icon_button("pin", glyph, action, if active { BLUE } else { MUTED }).on_click(
-                    cx.listener(|app, _, _, cx| {
-                        let path = app.selected.clone().unwrap();
-                        app.toggle_active(path, cx);
-                    }),
-                ),
+                command_icon(
+                    "pin",
+                    glyph,
+                    action,
+                    if active { BLUE } else { MUTED },
+                    Command::Favorite,
+                )
+                .on_click(cx.listener(|app, _, _, cx| {
+                    let path = app.selected.clone().unwrap();
+                    app.toggle_active(path, cx);
+                })),
             );
         let details = col()
             .size_full()
@@ -1758,21 +1835,23 @@ impl Launcher {
                 "0 / 0".into()
             }))
             .child(
-                icon_button("prev", "chevron-up", tr("Previous match"), WHITE)
+                button("prev", "chevron-up", "", WHITE)
+                    .tooltip(key_tip(tr("Previous match"), "shift-enter"))
                     .on_click(cx.listener(|app, _, _, cx| app.step_match(true, cx))),
             )
             .child(
-                icon_button("next", "chevron-down", tr("Next match"), WHITE)
+                button("next", "chevron-down", "", WHITE)
+                    .tooltip(key_tip(tr("Next match"), "enter"))
                     .on_click(cx.listener(|app, _, _, cx| app.step_match(false, cx))),
             )
             .child(
-                icon_button("close-find", "close", tr("Close search"), MUTED).on_click(
-                    cx.listener(move |app, _, win, cx| {
+                button("close-find", "close", "", MUTED)
+                    .tooltip(key_tip(tr("Close search"), "escape"))
+                    .on_click(cx.listener(move |app, _, win, cx| {
                         app.clear_find(cx);
                         focus.focus(win, cx);
                         cx.notify();
-                    }),
-                ),
+                    })),
             )
     }
 }

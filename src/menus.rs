@@ -224,12 +224,26 @@ impl MenuState {
 }
 
 fn item(name: impl Into<SharedString>, action: Command, enabled: bool) -> MenuItem {
-    // AppKit validates by action type, even for explicitly disabled items.
-    if enabled {
-        MenuItem::action(name, action)
-    } else {
-        MenuItem::action(name, Unavailable).disabled(true)
-    }
+    MenuItem::action(name, action).disabled(!enabled)
+}
+
+// Used when a menu cannot resolve the action through its own focus path.
+pub fn shortcut_label(title: &str, action: &dyn Action, cx: &App) -> String {
+    let map = cx.key_bindings();
+    let map = map.borrow();
+    let Some(key) = map
+        .bindings_for_action(action)
+        .next_back()
+        .and_then(|b| b.keystrokes().first())
+    else {
+        return title.to_owned();
+    };
+    let keys = gpui_component::kbd::Kbd::format(&Keystroke {
+        modifiers: *key.modifiers(),
+        key: key.key().to_owned(),
+        key_char: None,
+    });
+    format!("{title}    {keys}")
 }
 
 pub const OPEN_FOLDER: &str = if cfg!(target_os = "macos") {
@@ -468,6 +482,21 @@ impl Launcher {
                 .set_app_menus(menus.into_iter().map(Menu::owned).collect());
             bar.update(cx, |bar, cx| bar.reload(cx));
         } else {
+            // AppKit validates by action type even for disabled items. Preserve
+            // the hint before substituting an action with no handler.
+            let mut menus = menus;
+            for item in menus.iter_mut().flat_map(|menu| &mut menu.items) {
+                if let MenuItem::Action {
+                    name,
+                    action,
+                    disabled: true,
+                    ..
+                } = item
+                {
+                    *name = shortcut_label(name, action.as_ref(), cx).into();
+                    *action = Box::new(Unavailable);
+                }
+            }
             cx.set_menus(menus);
         }
     }
@@ -652,15 +681,16 @@ impl Launcher {
                 tr("Keyboard Shortcuts"),
                 SHORTCUTS
                     .iter()
-                    .map(|(key, _, title)| {
-                        let binding = shortcut(key);
-                        let keys = if *key == "-" {
-                            binding
-                        } else {
-                            binding.replace('-', " + ")
-                        };
-                        format!("{keys}     {}", tr(title))
-                    })
+                    .map(|(_, action, title)| shortcut_label(tr(title), action, cx))
+                    .chain(std::iter::once(shortcut_label(
+                        tr("Rename terminal"),
+                        &RenameShell,
+                        cx,
+                    )))
+                    .chain(
+                        (!cfg!(target_os = "macos"))
+                            .then(|| shortcut_label(tr("Toggle Full Screen"), &FullScreen, cx)),
+                    )
                     .collect(),
                 window,
                 cx,
@@ -883,6 +913,9 @@ mod tests {
         state.console = true;
         let active = run(&state);
         assert!(active.items[0].is_disabled());
+        assert!(
+            matches!(&active.items[0], MenuItem::Action { action, .. } if action.partial_eq(&super::Run))
+        );
         assert!(!active.items[1].is_disabled() && !active.items[2].is_disabled());
         let MenuItem::Submenu(list) = &active.items[4] else {
             panic!("missing sessions")

@@ -131,7 +131,10 @@ impl Launcher {
                                 }),
                         )
                     })
-                    .tooltip(project_tip(hint))
+                    .tooltip(tip(
+                        hint,
+                        (mode == Mode::Terminals).then_some(Command::ShowShells),
+                    ))
                     .on_click(cx.listener(move |app, _, _, cx| app.switch_mode(mode, cx))),
             );
         }
@@ -141,7 +144,7 @@ impl Launcher {
             ("panel-left-close", tr("Collapse tools sidebar"))
         };
         rail.child(div().flex_1()).child(
-            icon_button("toggle-tools", glyph, hint, WHITE)
+            command_icon("toggle-tools", glyph, hint, WHITE, Command::Tools)
                 .on_click(cx.listener(|app, _, win, cx| app.execute(Command::Tools, win, cx))),
         )
     }
@@ -864,6 +867,7 @@ impl Launcher {
             } else {
                 header = header.child(
                     button("save-file", "save", tr("Save"), BLUE)
+                        .tooltip(command_tip(tr("Save File"), Command::SaveFile))
                         .on_click(cx.listener(|app, _, _, cx| app.save_document(cx))),
                 );
             }
