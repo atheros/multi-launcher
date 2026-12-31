@@ -5,6 +5,7 @@ use gpui_component::{
     button::ButtonGroup,
     text::{TextView, TextViewState},
 };
+use gpui_kit_assets::IconName as KitIcon;
 use std::{path::Path, sync::Arc};
 
 pub(super) fn supported(path: &Path) -> bool {
@@ -21,10 +22,18 @@ pub(super) fn supported(path: &Path) -> bool {
 pub(super) fn switch(preview: bool, cx: &mut Context<Launcher>) -> ButtonGroup {
     ButtonGroup::new("markdown-mode")
         .small()
-        .child(Button::new("edit").label(tr("Edit")).selected(!preview))
+        .child(
+            Button::new("edit")
+                .icon(KitIcon::Pencil)
+                .tooltip(tr("Edit"))
+                .accessibility_label(tr("Edit"))
+                .selected(!preview),
+        )
         .child(
             Button::new("preview")
-                .label(tr("Preview"))
+                .icon(KitIcon::Eye)
+                .tooltip(tr("Preview"))
+                .accessibility_label(tr("Preview"))
                 .selected(preview),
         )
         .on_click(cx.listener(|app, selection: &Vec<usize>, window, cx| {

@@ -6,6 +6,8 @@ gpui_kit_assets::icon_assets!(
     WorkspaceIcons,
     [
         Keyboard,
+        Pencil,
+        Eye,
         FilePlay,
         Files,
         GitCompare,
@@ -57,6 +59,8 @@ mod tests {
             "npm",
             "zzz",
             "keyboard",
+            "pencil",
+            "eye",
             "file-play",
             "files",
             "git-compare",
