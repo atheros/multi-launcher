@@ -6,7 +6,12 @@ use std::process::Command;
 
 mod install;
 pub(super) mod notes;
+pub(super) mod whats_new;
 use install::{Download, Target};
+
+fn release_build() -> bool {
+    !cfg!(debug_assertions) && option_env!("MULTI_LAUNCHER_RELEASE") == Some("1")
+}
 
 pub(super) const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 pub(super) const INSTALLED: &str = env!("CARGO_PKG_VERSION");

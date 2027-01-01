@@ -49,7 +49,7 @@ impl Workspace {
             .unwrap_or(1000)
     }
 
-    fn file() -> PathBuf {
+    pub(crate) fn file() -> PathBuf {
         #[cfg(debug_assertions)]
         if let Some(dir) = std::env::var_os("MULTI_LAUNCHER_DEV_CONFIG") {
             return PathBuf::from(dir).join("workspace.json");

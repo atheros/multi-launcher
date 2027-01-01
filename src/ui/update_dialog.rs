@@ -15,6 +15,12 @@ use gpui_component::{
 };
 use gpui_kit_assets::IconName as KitIcon;
 
+fn version_tag(tag: &str) -> Tag {
+    Tag::custom(rgb(SELECT).into(), rgb(BLUE).into(), rgb(SELECT).into())
+        .small()
+        .child(tag.to_owned())
+}
+
 fn summary(update: &Update, stage: &Stage) -> Div {
     let title = match update {
         Update::Checking => tr("Checking GitHub for updates…"),
@@ -34,11 +40,9 @@ fn summary(update: &Update, stage: &Stage) -> Div {
         .text_size(px(13.))
         .child(format!("Multi-Launcher  v{INSTALLED}"));
     if let Update::Available(tag) = update {
-        versions = versions.child(icon("arrow-right", MUTED)).child(
-            Tag::custom(rgb(SELECT).into(), rgb(BLUE).into(), rgb(SELECT).into())
-                .small()
-                .child(tag.clone()),
-        );
+        versions = versions
+            .child(icon("arrow-right", MUTED))
+            .child(version_tag(tag));
     }
     let heading = row()
         .text_size(px(19.))
@@ -78,6 +82,13 @@ fn notes(tag: &str, release: Option<&Release>, stage: &Stage, height: Pixels) ->
             !matches!(stage, Stage::Manual | Stage::Failed | Stage::Installing),
             |el| el.child(release_button(tag).ghost().small()),
         );
+    col()
+        .gap_2()
+        .child(header)
+        .child(notes_content(release, height))
+}
+
+fn notes_content(release: Option<&Release>, height: Pixels) -> Div {
     let content = col()
         .gap_2()
         .px_4()
@@ -97,6 +108,13 @@ fn notes(tag: &str, release: Option<&Release>, stage: &Stage, height: Pixels) ->
         ),
         Some(release) => content.children(release.lines.iter().enumerate().map(|(i, line)| {
             match line {
+                Line::Version(version) => div()
+                    .when(i > 0, |el| {
+                        el.mt_2().pt_3().border_t_1().border_color(rgb(EDGE))
+                    })
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(version.clone()),
                 Line::Heading(title) => div()
                     .when(i > 0, |el| el.mt_2())
                     .font_weight(FontWeight::SEMIBOLD)
@@ -118,15 +136,61 @@ fn notes(tag: &str, release: Option<&Release>, stage: &Stage, height: Pixels) ->
             .flex_shrink_0()
         })),
     };
-    col().gap_2().child(header).child(
-        div()
-            .rounded_lg()
-            .border_1()
-            .border_color(rgb(EDGE))
-            .bg(rgb(INK))
-            .overflow_hidden()
-            .child(content.max_h(height).overflow_y_scrollbar()),
-    )
+    div()
+        .rounded_lg()
+        .border_1()
+        .border_color(rgb(EDGE))
+        .bg(rgb(INK))
+        .overflow_hidden()
+        .child(content.max_h(height).overflow_y_scrollbar())
+}
+
+fn frame(dialog: Dialog) -> Dialog {
+    dialog
+        .centered()
+        .w(px(532.))
+        .rounded_xl()
+        .bg(rgb(PANEL))
+        .border_color(rgb(EDGE))
+        .text_color(rgb(WHITE))
+        .text_size(px(14.))
+}
+
+pub(crate) fn whats_new(release: Release, window: &mut Window, cx: &mut App) {
+    let tag = format!("v{INSTALLED}");
+    window.open_dialog(cx, move |dialog, window, _| {
+        let height = (window.viewport_size().height - px(288.)).clamp(px(116.), px(400.));
+        let header = row()
+            .justify_between()
+            .flex_wrap()
+            .child(
+                row()
+                    .gap_3()
+                    .child(img(setup::LOGO.clone()).size(px(48.)).flex_shrink_0())
+                    .child(
+                        div()
+                            .text_size(px(19.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Multi-Launcher"),
+                    )
+                    .child(version_tag(&tag)),
+            )
+            .child(release_button(&tag).ghost().small());
+        frame(dialog)
+            .title(tr("What’s new"))
+            .child(
+                col()
+                    .gap_4()
+                    .child(header)
+                    .child(notes_content(Some(&release), height)),
+            )
+            .footer(
+                Button::new("close-whats-new")
+                    .primary()
+                    .label(tr("Close"))
+                    .on_click(|_, win, cx| win.close_dialog(cx)),
+            )
+    });
 }
 
 fn megabytes(bytes: u64) -> String {
@@ -274,14 +338,7 @@ pub(crate) fn render(
             );
         }
     }
-    dialog
-        .centered()
-        .w(px(532.))
-        .rounded_xl()
-        .bg(rgb(PANEL))
-        .border_color(rgb(EDGE))
-        .text_color(rgb(WHITE))
-        .text_size(px(14.))
+    frame(dialog)
         .keyboard(!installing)
         .overlay_closable(!installing && !matches!(stage, Stage::Downloading(_) | Stage::Ready(_)))
         .close_button(!installing)

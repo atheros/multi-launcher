@@ -96,6 +96,8 @@ For personal overrides, add `.multi-launcher.local.json` to the project's `.giti
 
 ## Checking for updates
 
+After an in-app update or manual upgrade, official releases show **What’s new** once on the next launch. The notes are bundled with the app and work offline. Multi-Launcher stores the last seen version alongside `workspace.json` so it can include releases you skipped. Fresh installations go straight to setup. Use **Help → What’s new** anytime to read the installed version’s notes.
+
 Use **Help → Check for Updates** to check the latest public GitHub release. The app runs the system `curl` only when you ask. When an update is available, review **What’s new** in the dialog or choose **Open release page** for the full notes and manual downloads.
 
 On supported release builds, finish Git operations, save any edits or commit drafts, stop scripts and close terminals first. Choose **Download update** to watch the transfer or cancel it. The dialog shows a percentage when GitHub provides the package size. When the download finishes, choose **Install and restart**. Closing the dialog discards the download. The app verifies the download against the release’s SHA-256 checksum before installing. If it fails, check **Help → Show Logs**. Builds from source keep the manual update option.

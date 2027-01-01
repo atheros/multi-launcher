@@ -1,5 +1,6 @@
 use super::curl;
 use regex::Regex;
+use semver::Version;
 use serde_json::Value;
 use std::sync::LazyLock;
 
@@ -11,6 +12,7 @@ pub(crate) struct Release {
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Line {
+    Version(String),
     Heading(String),
     Bullet(String),
     Text(String),
@@ -51,6 +53,13 @@ fn parse(data: &[u8], tag: &str, asset: Option<&str>) -> Option<Release> {
             .filter(|n| *n > 0)
     });
     let body = json["body"].as_str().unwrap_or_default();
+    Some(Release {
+        size,
+        lines: format_body(body),
+    })
+}
+
+fn format_body(body: &str) -> Vec<Line> {
     let mut lines = Vec::new();
     for entry in body.lines().filter_map(line).take(100) {
         // A squash title can repeat the preceding, truncated commit subject.
@@ -63,7 +72,52 @@ fn parse(data: &[u8], tag: &str, asset: Option<&str>) -> Option<Release> {
         }
         lines.push(entry);
     }
-    Some(Release { size, lines })
+    lines
+}
+
+pub(super) fn installed(since: Option<&Version>) -> Release {
+    let current = Version::parse(super::INSTALLED).expect("Cargo package version");
+    bundled(include_str!("../../CHANGELOG.md"), &current, since)
+}
+
+// release-please writes newest first. Without a known previous version,
+// only show the installed release, including when opened from Help.
+fn bundled(changelog: &str, current: &Version, since: Option<&Version>) -> Release {
+    let mut sections = Vec::new();
+    for section in changelog.split("\n## ") {
+        let Some((header, body)) = section.split_once('\n') else {
+            continue;
+        };
+        let header = header.strip_prefix("## ").unwrap_or(header);
+        let Some((number, _)) = header.strip_prefix('[').and_then(|s| s.split_once(']')) else {
+            continue;
+        };
+        let Ok(version) = Version::parse(number) else {
+            continue;
+        };
+        let include = match since {
+            Some(last) => {
+                version.cmp_precedence(last).is_gt() && version.cmp_precedence(current).is_le()
+            }
+            None => version.cmp_precedence(current).is_eq(),
+        };
+        if !include {
+            continue;
+        }
+        let lines = format_body(body);
+        if !lines.is_empty() {
+            sections.push((version, lines));
+        }
+    }
+    let mut release = Release::default();
+    let multiple = sections.len() > 1;
+    for (number, lines) in sections {
+        if multiple || !number.cmp_precedence(current).is_eq() {
+            release.lines.push(Line::Version(format!("v{number}")));
+        }
+        release.lines.extend(lines);
+    }
+    release
 }
 
 // Show release-please sections as plain text. Keep links, embedded images
@@ -97,6 +151,49 @@ fn line(raw: &str) -> Option<Line> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packaged_version_has_release_notes() {
+        assert!(
+            installed(None)
+                .lines
+                .iter()
+                .any(|line| matches!(line, Line::Bullet(_) | Line::Text(_)))
+        );
+    }
+
+    #[test]
+    fn bundled_notes_only_include_missed_releases_in_newest_first_order() {
+        let history = concat!(
+            "# Changelog\n\n## [0.11.0](url)\n* future\n\n",
+            "## [0.10.0](url)\r\n### Features\r\n* new\r\n\n",
+            "## [invalid]\n* unknown\n\n",
+            "## [0.9.0](url)\n* install on Windows and…\n* install on Windows and Linux\n\n",
+            "## [0.8.0](url)\n* old",
+        );
+        let current = Version::new(0, 10, 0);
+        assert_eq!(
+            bundled(history, &current, Some(&Version::new(0, 8, 0))).lines,
+            [
+                Line::Version("v0.10.0".into()),
+                Line::Heading("Features".into()),
+                Line::Bullet("new".into()),
+                Line::Version("v0.9.0".into()),
+                Line::Bullet("install on Windows and Linux".into()),
+            ]
+        );
+        for since in [None, Some(Version::new(0, 9, 0))] {
+            assert_eq!(
+                bundled(history, &current, since.as_ref()).lines,
+                [Line::Heading("Features".into()), Line::Bullet("new".into())]
+            );
+        }
+        assert!(
+            bundled(history, &Version::new(0, 12, 0), None)
+                .lines
+                .is_empty()
+        );
+    }
 
     #[test]
     fn exact_release_and_asset_only() {

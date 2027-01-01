@@ -24,7 +24,7 @@ pub(crate) struct Target {
 pub(super) fn target(tag: &str) -> Option<Target> {
     // Only the publishing workflow opts in. A local cargo build --release
     // (even of the same version) must never replace a developer's build.
-    if cfg!(debug_assertions) || option_env!("MULTI_LAUNCHER_RELEASE") != Some("1") {
+    if !super::release_build() {
         return None;
     }
     let exe = env::current_exe().ok()?;

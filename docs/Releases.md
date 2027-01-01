@@ -16,6 +16,8 @@ Each runner uses the [pinned Rust toolchain](../rust-toolchain.toml) and the com
 
 The package build on pushes to `main` sets `MULTI_LAUNCHER_RELEASE=1` at compile time. Local builds, PRs, pushes to `develop` and manual workflow runs keep the release-page link only. Users of versions released before this feature must install an update-capable version manually once.
 
+The app embeds [the changelog](../CHANGELOG.md) for **Help → What’s new**. Only official release builds show it automatically and update `last_seen_version` next to `workspace.json`. With a configured workspace, verify that both an in-app update and a manual upgrade show the notes once. Relaunch to check that the dialog stays closed, then reopen it from Help. On a fresh install, verify that setup takes precedence.
+
 The updater follows the public latest-release redirect and downloads assets for that exact tag over HTTPS. Keep the five package names in sync with [the updater](../src/updates/install). The release job creates `SHA256SUMS` from the final packages using bare filenames. A missing, ambiguous or mismatched checksum blocks installation. This detects corruption and relies on the same GitHub release for both files. It does not provide an independent publisher signature.
 
 To smoke-test a release, start the previous update-capable version in a disposable installation on each platform. Use **Help → Check for Updates → Download update → Install and restart**. Verify the version in **About Multi-Launcher**, the installation location and the workspace after relaunch. Check both Windows formats and both Linux formats, including cancellation of the Debian authorization prompt.

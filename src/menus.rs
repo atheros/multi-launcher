@@ -6,6 +6,7 @@ use std::path::Path;
 #[action(no_json)]
 pub(crate) enum Command {
     About,
+    WhatsNew,
     Updates,
     Settings,
     Hide,
@@ -353,6 +354,7 @@ impl Snapshot {
             MenuItem::action(tr("Setup Wizard…"), Setup),
             MenuItem::action(tr("Keyboard Shortcuts"), Shortcuts),
             sep(),
+            MenuItem::action(tr("What’s new"), WhatsNew),
             MenuItem::action(tr("Check for Updates…"), Updates),
             MenuItem::action(tr("Open GitHub Repository"), Repository),
             MenuItem::action(tr("Report an Issue…"), Issue),
@@ -587,6 +589,7 @@ impl Launcher {
                 }
             }
             Settings | Shortcuts => self.settings(cmd == Shortcuts, window, cx),
+            WhatsNew => updates::whats_new::open(window, cx),
             Updates => Self::check_updates(window, cx),
             Setup => self.setup = Some(ui::Step::Welcome),
             About => Self::info(
@@ -750,7 +753,7 @@ impl Launcher {
 
 #[cfg(test)]
 mod tests {
-    use super::{Filter, Jump, Key, MenuItem, Panels, Setup, Snapshot, Updates};
+    use super::{Filter, Jump, Key, MenuItem, Panels, Setup, Snapshot, Updates, WhatsNew};
 
     fn idle_snapshot() -> Snapshot {
         Snapshot {
@@ -799,7 +802,7 @@ mod tests {
             .into_iter()
             .find(|m| m.name == "Help")
             .unwrap();
-        for expected in [Setup, Updates] {
+        for expected in [Setup, WhatsNew, Updates] {
             assert!(help.items.iter().any(|item| matches!(item,
                 MenuItem::Action { action, .. } if action.partial_eq(&expected) && !item.is_disabled()
             )));

@@ -962,6 +962,7 @@ fn main() {
                 |window, cx| {
                     let view = cx.new(|cx| Launcher::new(window, cx));
                     menus::install(&view, window, cx);
+                    updates::whats_new::schedule(&view, window, cx);
                     let launcher = view.downgrade();
                     window.on_window_should_close(cx, move |window, cx| {
                         launcher
