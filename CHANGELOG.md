@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/atheros/multi-launcher/compare/v0.4.0...v0.5.0) (2027-01-01)
+
+
+### Features
+
+* resolve package managers with cached shell and NVM paths and overlay launch errors ([dfcd6d4](https://github.com/atheros/multi-launcher/commit/dfcd6d4bbc6b56a121041ec6405f14e52b588cd2))
+* stack the five latest notifications and animate dismissal ([dc56ba1](https://github.com/atheros/multi-launcher/commit/dc56ba1f1c55af530a1d6baf46cf9fb64caad33b))
+
 ## [0.4.0](https://github.com/atheros/multi-launcher/compare/v0.3.0...v0.4.0) (2027-01-01)
 
 
