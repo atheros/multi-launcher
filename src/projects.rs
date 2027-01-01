@@ -25,6 +25,8 @@ pub struct Workspace {
     #[serde(default)]
     pub shell: String,
     #[serde(default)]
+    pub package_resolution: crate::environment::Mode,
+    #[serde(default)]
     pub trusted_profiles: BTreeSet<String>,
     #[serde(default)]
     pub start_all: bool,
@@ -72,6 +74,7 @@ impl Workspace {
             return Self {
                 roots: args,
                 language: preferences.language,
+                package_resolution: preferences.package_resolution,
                 shortcuts: preferences.shortcuts,
                 theme: preferences.theme,
                 disable_autosave: preferences.disable_autosave,

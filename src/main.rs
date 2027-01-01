@@ -1,4 +1,5 @@
 mod assets;
+mod environment;
 mod explorer;
 use explorer::{Explorer, Mode};
 mod git;
@@ -46,6 +47,7 @@ struct Session {
     restart: bool,
     command: String,
     manager: &'static str,
+    executable: PathBuf,
 }
 
 fn run_failed(status: &str, success: Option<bool>) -> bool {
@@ -78,6 +80,7 @@ struct Launcher {
     find_generation: u64,
     log: std::collections::VecDeque<String>,
     workspace: Workspace,
+    resolver: std::sync::Arc<environment::Resolver>,
     projects: Vec<Project>,
     git: HashMap<PathBuf, Option<bool>>,
     repositories: HashMap<PathBuf, git_panel::Repository>,
@@ -183,6 +186,7 @@ impl Launcher {
             find_generation: 0,
             log: Default::default(),
             workspace,
+            resolver: Default::default(),
             tree,
             search,
             projects: vec![],
@@ -560,13 +564,20 @@ impl Launcher {
             return;
         }
         self.notice.clear();
+        let resolver = self.resolver.clone();
+        let mode = self.workspace.package_resolution;
+        cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let target = key.clone();
             let command = cx
                 .background_spawn(async move {
-                    let package = package::load(&target.0).ok()?;
-                    let (_, command) = package.tasks.into_iter().find(|s| s.0 == target.1)?;
-                    Some((package.manager, command))
+                    let package = package::load(&target.0)?;
+                    let Some((_, command)) = package.tasks.into_iter().find(|s| s.0 == target.1)
+                    else {
+                        return Ok::<_, anyhow::Error>(None);
+                    };
+                    let resolved = resolver.resolve(&target.0, package.manager, mode)?;
+                    Ok(Some((command, resolved)))
                 })
                 .await;
             let _ = this.update_in(cx, |app, win, cx| {
@@ -574,15 +585,22 @@ impl Launcher {
                 if app.quitting {
                     return;
                 }
-                if let Some((manager, cmd)) = command {
-                    app.launch(key, manager, cmd, win, cx);
-                    if app.quit_dialog.is_some() {
-                        win.refresh();
+                match command {
+                    Ok(Some((cmd, resolved))) => {
+                        app.launch(key, cmd, resolved, win, cx);
+                        if app.quit_dialog.is_some() {
+                            win.refresh();
+                        }
                     }
-                } else {
-                    app.notice =
-                        format!("{} · {} / {}", tr("Script missing"), key.0.display(), key.1);
-                    cx.notify();
+                    result => {
+                        let error = match result {
+                            Err(e) => format!("{} · {e:#}", tr("Launch failed")),
+                            _ => tr("Script missing").to_owned(),
+                        };
+                        app.notice = format!("{error} · {} / {}", key.0.display(), key.1);
+                        app.record(app.notice.clone());
+                        cx.notify();
+                    }
                 }
             });
         })
@@ -592,12 +610,12 @@ impl Launcher {
     fn launch(
         &mut self,
         key: Key,
-        manager: &'static str,
         command: String,
+        resolved: environment::Resolved,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (task, rx) = match runner::launch(&key, manager, window, cx) {
+        let (task, rx) = match runner::launch(&key, &resolved, window, cx) {
             Ok(pair) => pair,
             Err(e) => {
                 self.notice = e.to_string();
@@ -621,7 +639,8 @@ impl Launcher {
                 unread_failure: false,
                 restart: false,
                 command,
-                manager,
+                manager: resolved.manager,
+                executable: resolved.executable,
             },
         );
         self.rebuild(cx);

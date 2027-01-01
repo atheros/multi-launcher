@@ -48,6 +48,7 @@ impl Launch {
             project.join(&self.cwd),
             program,
             self.args.clone(),
+            None,
             window,
             cx,
         )

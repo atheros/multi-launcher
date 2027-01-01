@@ -260,6 +260,49 @@ fn copy_item(label: impl Into<SharedString>, value: String) -> PopupMenuItem {
 }
 
 impl Launcher {
+    fn notice_overlay(&self, cx: &mut Context<Self>) -> Option<Div> {
+        if self.notice.is_empty() {
+            return None;
+        }
+        Some(
+            row()
+                .absolute()
+                .right_3()
+                .bottom_3()
+                .w(px(480.))
+                .occlude()
+                .items_start()
+                .rounded_lg()
+                .shadow_md()
+                .border_1()
+                .border_color(rgb(EDGE))
+                .bg(rgb(HEADER))
+                .pl_3()
+                .pr_1()
+                .py_2()
+                .child(icon("circle-alert", DIRTY).mt(px(7.)))
+                .child(
+                    div()
+                        .id("notice-text")
+                        .flex_1()
+                        .min_w_0()
+                        .max_h(px(144.))
+                        .overflow_y_scroll()
+                        .py_1()
+                        .text_size(px(13.))
+                        .child(self.notice.clone()),
+                )
+                .child(
+                    icon_button("dismiss", "close", tr("Close"), MUTED).on_click(cx.listener(
+                        |app, _, _, cx| {
+                            app.notice.clear();
+                            cx.notify();
+                        },
+                    )),
+                ),
+        )
+    }
+
     fn status_bar(&self, cx: &mut Context<Self>) -> Div {
         let repos = self.projects.iter().filter(|p| p.repo == p.path).count();
         let running = self.sessions.values().filter(|s| s.live).count();
@@ -1095,14 +1138,28 @@ impl Launcher {
         let cmd = self.run_command(&key);
         let mut controls = bar()
             .child(icon("square-terminal", MUTED))
-            .child(text(cmd.clone()).flex_1().font_weight(FontWeight::MEDIUM))
-            .when_some(session, |el, s| {
-                el.child(muted(tr(&s.status).to_owned()).text_color(rgb(if live {
-                    RUN
-                } else {
-                    MUTED
-                })))
-            });
+            .child(
+                text(cmd.clone())
+                    .flex_1()
+                    .font_weight(FontWeight::MEDIUM)
+                    .id("run-command")
+                    .when_some(session, |el, s| {
+                        el.tooltip(project_tip(s.executable.display().to_string()))
+                    }),
+            )
+            .when(self.launching.contains(&key), |el| {
+                el.child(muted(tr("Starting")))
+            })
+            .when_some(
+                session.filter(|_| !self.launching.contains(&key)),
+                |el, s| {
+                    el.child(muted(tr(&s.status).to_owned()).text_color(rgb(if live {
+                        RUN
+                    } else {
+                        MUTED
+                    })))
+                },
+            );
         if live {
             if session.unwrap().console.is_some() {
                 for (action, glyph, color, command) in [
@@ -1650,22 +1707,14 @@ impl Render for Launcher {
             .when_some(self.menus.bar.clone(), |el, bar| {
                 el.child(div().h(px(32.)).flex_shrink_0().bg(rgb(HEADER)).child(bar))
             })
-            .when(!self.notice.is_empty(), |el| {
-                el.child(
-                    bar()
-                        .h(px(34.))
-                        .bg(rgb(HEADER))
-                        .child(icon("circle-alert", DIRTY))
-                        .child(label(self.notice.clone()).flex_1())
-                        .child(button("dismiss", "close", "", MUTED).on_click(cx.listener(
-                            |app, _, _, cx| {
-                                app.notice.clear();
-                                cx.notify();
-                            },
-                        ))),
-                )
-            })
-            .child(div().flex_1().min_h_0().child(workspace))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(workspace)
+                    .children(self.notice_overlay(cx)),
+            )
             .child(self.status_bar(cx))
     }
 }

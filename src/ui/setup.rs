@@ -193,9 +193,6 @@ impl Launcher {
                     ),
             )
             .child(body)
-            .when(!self.notice.is_empty(), |el| {
-                el.child(div().text_color(rgb(RED)).child(self.notice.clone()))
-            })
             .child(footer);
         col()
             .size_full()
@@ -217,5 +214,6 @@ impl Launcher {
                     .bg(rgb(PANEL))
                     .child(content.flex_shrink_0()),
             )
+            .children(self.notice_overlay(cx))
     }
 }

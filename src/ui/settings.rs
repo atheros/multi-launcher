@@ -1,3 +1,4 @@
+mod environment;
 mod keyboard;
 use super::*;
 use gpui_component::{
@@ -165,6 +166,7 @@ impl Launcher {
                 )
             });
         }
+        let environment = cx.new(|_| environment::Draft::new(self.workspace.package_resolution));
         let shortcuts = cx.new(|cx| shortcuts::Bindings::new(&self.workspace.shortcuts, cx));
         let language = cx.new(|_| {
             SharedString::from(i18n::LANGUAGES[i18n::language(&self.workspace.language)].0)
@@ -195,7 +197,9 @@ impl Launcher {
         });
         let owner = cx.weak_entity();
         let navigation = state.clone();
+        let launcher = owner.clone();
         let save = {
+            let environment = environment.clone();
             let exit_codes = exit_codes.clone();
             let shortcuts = shortcuts.clone();
             let (language, theme, start_all, size, autosave, delay, editor) = (
@@ -230,6 +234,7 @@ impl Launcher {
                         shortcuts::Bindings::new(&app.workspace.shortcuts, cx).install(cx);
                         app.menus.invalidate();
                     }
+                    app.workspace.package_resolution = environment.read(cx).mode;
                     app.workspace.editor = editor.read(cx).value().trim().to_owned();
                     app.workspace.hide_exit_codes = !*exit_codes.read(cx);
                     app.workspace.start_all = *start_all.read(cx);
@@ -263,7 +268,11 @@ impl Launcher {
                     size.clone(),
                 ))
                 .page(editor_page(&autosave, delay.clone(), editor.clone()))
-                .page(keyboard::keyboard_page(&shortcuts, cx));
+                .page(keyboard::keyboard_page(&shortcuts, cx))
+                .page(environment::environment_page(
+                    launcher.clone(),
+                    &environment,
+                ));
             let apply = save.clone();
             let confirm = save.clone();
             dialog
