@@ -16,9 +16,9 @@ mod platform;
 #[path = "install/windows.rs"]
 pub(super) mod platform;
 
-pub(super) struct Target {
+pub(crate) struct Target {
     path: PathBuf,
-    asset: String,
+    pub(super) asset: String,
 }
 
 pub(super) fn target(tag: &str) -> Option<Target> {
@@ -31,7 +31,7 @@ pub(super) fn target(tag: &str) -> Option<Target> {
     platform::target(exe, tag)
 }
 
-pub(super) struct Download {
+pub(crate) struct Download {
     target: Target,
     dir: TempDir,
     checksum: String,
@@ -49,8 +49,14 @@ fn staging() -> tempfile::Builder<'static, 'static> {
     builder
 }
 
-fn fetch(url: &str, path: &Path, limit: &str) -> Result<()> {
-    let status = curl()?
+fn fetch(
+    url: &str,
+    path: &Path,
+    limit: &str,
+    progress: &async_channel::Sender<u64>,
+    package: bool,
+) -> Result<()> {
+    let child = curl()?
         .args([
             "--location",
             "--max-redirs",
@@ -63,9 +69,34 @@ fn fetch(url: &str, path: &Path, limit: &str) -> Result<()> {
         ])
         .arg(path)
         .arg(url)
-        .status()?;
-    ensure!(status.success(), "curl {status}");
-    Ok(())
+        .spawn()?;
+    monitor(child, package.then_some(path), progress)
+}
+
+fn monitor(
+    mut child: std::process::Child,
+    package: Option<&Path>,
+    progress: &async_channel::Sender<u64>,
+) -> Result<()> {
+    // Keep curl writing directly to the staging directory. Sampling the file
+    // also lets us stop a stalled transfer when the dialog is dismissed.
+    loop {
+        if let Some(status) = child.try_wait()? {
+            ensure!(status.success(), "curl {status}");
+            return Ok(());
+        }
+        let bytes = if let Some(path) = package {
+            fs::metadata(path).map_or(0, |file| file.len())
+        } else {
+            0
+        };
+        if let Err(async_channel::TrySendError::Closed(_)) = progress.try_send(bytes) {
+            let _ = child.kill();
+            let _ = child.wait();
+            anyhow::bail!("download cancelled");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
 }
 
 fn checksum(manifest: &str, asset: &str) -> Result<String> {
@@ -100,17 +131,29 @@ fn verify(path: &Path, expected: &str) -> Result<()> {
 }
 
 impl Download {
-    pub(super) fn fetch(tag: &str, target: Target) -> Result<Self> {
+    pub(super) fn fetch(
+        tag: &str,
+        target: Target,
+        progress: async_channel::Sender<u64>,
+    ) -> Result<Self> {
         let modified = fs::metadata(&target.path)?.modified()?;
         let dir = staging().tempdir()?;
         let base = format!("{RELEASES}/download/{tag}");
         let manifest = dir.path().join("SHA256SUMS");
-        fetch(&format!("{base}/SHA256SUMS"), &manifest, "65536")?;
+        fetch(
+            &format!("{base}/SHA256SUMS"),
+            &manifest,
+            "65536",
+            &progress,
+            false,
+        )?;
         let checksum = checksum(&fs::read_to_string(manifest)?, &target.asset)?;
         fetch(
             &format!("{base}/{}", target.asset),
             &dir.path().join(&target.asset),
             "536870912",
+            &progress,
+            true,
         )?;
         Ok(Self {
             target,
@@ -161,6 +204,20 @@ mod tests {
         assert!(checksum(&manifest.repeat(2), "app.zip").is_err());
         assert!(checksum("short  app.zip", "app.zip").is_err());
         assert!(checksum(&format!("{}  app.zip", "zz".repeat(32)), "app.zip").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn progress_reports_the_staged_file_and_dismissal_stops_the_child() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("package");
+        fs::write(&path, "partial").unwrap();
+        let (tx, rx) = async_channel::bounded(1);
+        let child = Command::new("sleep").arg("5").spawn().unwrap();
+        let worker = std::thread::spawn(move || monitor(child, Some(&path), &tx));
+        assert_eq!(rx.recv_blocking().unwrap(), 7);
+        drop(rx);
+        assert!(worker.join().unwrap().is_err());
     }
 
     #[test]

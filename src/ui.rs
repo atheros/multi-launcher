@@ -7,6 +7,7 @@ mod settings;
 mod setup;
 mod shells;
 mod tools;
+pub(super) mod update_dialog;
 use super::*;
 use gpui_component::{
     IconName, Sizable, WindowExt,

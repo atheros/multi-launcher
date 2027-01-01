@@ -1,20 +1,18 @@
-use super::{Launcher, i18n, tr};
-use gpui::{App, Entity, Window, div, prelude::*, px};
-use gpui_component::{
-    WindowExt,
-    button::{Button, ButtonVariants},
-};
+use super::{Launcher, ui};
+use gpui::{App, Entity, Window, prelude::*};
+use gpui_component::WindowExt;
 use semver::Version;
 use std::process::Command;
 
 mod install;
+pub(super) mod notes;
 use install::{Download, Target};
 
-const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
-const INSTALLED: &str = env!("CARGO_PKG_VERSION");
+pub(super) const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
+pub(super) const INSTALLED: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, PartialEq)]
-enum Update {
+pub(super) enum Update {
     Checking,
     Unpublished,
     Current,
@@ -90,22 +88,23 @@ fn check() -> Update {
     }
 }
 
-enum Stage {
+pub(super) enum Stage {
     Manual,
     Offer(Target),
-    Downloading,
+    Downloading(u64),
     Ready(Download),
     Installing,
     Failed,
 }
 
-struct Dialog {
-    update: Update,
-    stage: Stage,
+pub(super) struct UpdateDialog {
+    pub update: Update,
+    pub stage: Stage,
+    pub release: Option<notes::Release>,
 }
 
 impl Launcher {
-    fn ready_to_restart(&self, cx: &App) -> bool {
+    pub(super) fn ready_to_restart(&self, cx: &App) -> bool {
         !self.has_open_work()
             && self.launching.is_empty()
             && !self.quitting
@@ -118,9 +117,9 @@ impl Launcher {
             })
     }
 
-    fn advance_update(
+    pub(super) fn advance_update(
         &mut self,
-        state: &Entity<Dialog>,
+        state: &Entity<UpdateDialog>,
         window: &mut Window,
         cx: &mut gpui::Context<Self>,
     ) {
@@ -130,7 +129,7 @@ impl Launcher {
         };
         let tag = tag.clone();
         let next = match dialog.stage {
-            Stage::Offer(_) => Stage::Downloading,
+            Stage::Offer(_) if self.ready_to_restart(cx) => Stage::Downloading(0),
             Stage::Ready(_) if self.ready_to_restart(cx) => Stage::Installing,
             _ => return,
         };
@@ -141,9 +140,31 @@ impl Launcher {
             Stage::Offer(target) => {
                 cx.spawn_in(window, async move |app, cx| {
                     let release = tag.clone();
-                    let result = cx
-                        .background_spawn(async move { Download::fetch(&release, target) })
-                        .await;
+                    let (tx, rx) = async_channel::bounded(1);
+                    // A long download must not tie up the GPUI worker pool.
+                    let (done, result) = async_channel::bounded(1);
+                    std::thread::spawn(move || {
+                        let _ = done.send_blocking(Download::fetch(&release, target, tx));
+                    });
+                    while let Ok(bytes) = rx.recv().await {
+                        if weak
+                            .update_in(cx, |dialog, window, _| {
+                                if let Stage::Downloading(previous) = &mut dialog.stage
+                                    && *previous != bytes
+                                {
+                                    *previous = bytes;
+                                    window.refresh();
+                                }
+                            })
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                    let result = result
+                        .recv()
+                        .await
+                        .unwrap_or_else(|_| Err(anyhow::anyhow!("download worker stopped")));
                     let _ = weak.update_in(cx, |dialog, window, cx| {
                         dialog.stage = match result {
                             Ok(download) => Stage::Ready(download),
@@ -182,112 +203,53 @@ impl Launcher {
 
     pub(super) fn check_updates(window: &mut Window, cx: &mut gpui::Context<Self>) {
         let owner = cx.entity();
-        let state = cx.new(|_| Dialog {
+        let state = cx.new(|_| UpdateDialog {
             update: Update::Checking,
             stage: Stage::Manual,
+            release: None,
         });
         let pending = state.downgrade();
-        window.open_dialog(cx, move |dialog, _, cx| {
-            let Dialog { update, stage } = state.read(cx);
-            let message = match update {
-                Update::Checking => tr("Checking GitHub for updates…").to_owned(),
-                Update::Unpublished => tr("No releases have been published yet.").to_owned(),
-                Update::Current => tr("Multi-Launcher is up to date.").to_owned(),
-                Update::Available(tag) => {
-                    i18n::interpolate("Multi-Launcher {} is available.", &[tag])
-                }
-                Update::Failed => {
-                    tr("Could not check GitHub. Check your connection and try again.").to_owned()
-                }
-                Update::MissingCurl => tr("Install curl to check for updates.").to_owned(),
-            };
-            let installing = matches!(stage, Stage::Installing);
-            let mut buttons = div().flex().flex_wrap().gap_2().justify_end();
-            if !installing {
-                buttons = buttons.child(
-                    Button::new("close-update")
-                        .label(tr("Close"))
-                        .on_click(|_, win, cx| win.close_dialog(cx)),
-                );
-            }
-            if let Update::Available(tag) = update
-                && !installing
-            {
-                let url = format!("{RELEASES}/tag/{tag}");
-                let manual = matches!(stage, Stage::Manual | Stage::Failed);
-                buttons = buttons.child(
-                    Button::new("open-release")
-                        .when(manual, |button| button.primary())
-                        .label(tr("Open release page"))
-                        .on_click(move |_, win, cx| {
-                            cx.open_url(&url);
-                            win.close_dialog(cx);
-                        }),
-                );
-            }
-            let action = match stage {
-                Stage::Offer(_) => Some(tr("Download update")),
-                Stage::Ready(_) => Some(tr("Install and restart")),
-                _ => None,
-            };
-            let blocked = action.is_some() && !owner.read(cx).ready_to_restart(cx);
-            let note = match stage {
-                _ if blocked => Some(tr(
-                    "Finish Git work, save edits, stop scripts and close terminals before updating.",
-                )),
-                Stage::Downloading => Some(tr("Downloading update…")),
-                Stage::Ready(_) => Some(tr(
-                    "Download complete. The app will restart after installation.",
-                )),
-                Stage::Installing => Some(tr("Verifying and installing update…")),
-                Stage::Failed => Some(tr("Update failed. Check Help → Show Logs or open the release page.")),
-                _ => None,
-            };
-            if let Some(label) = action.filter(|_| !blocked) {
-                let owner = owner.clone();
-                let state = state.clone();
-                buttons = buttons.child(
-                    Button::new("apply-update")
-                        .primary()
-                        .label(label)
-                        .on_click(move |_, win, cx| {
-                            owner.update(cx, |app, cx| app.advance_update(&state, win, cx))
-                        }),
-                );
-            }
-            dialog
-                .centered()
-                .w(px(580.))
-                .keyboard(!installing)
-                .overlay_closable(!installing)
-                .close_button(!installing)
-                .title(tr("Software updates"))
-                .child(div().child(message))
-                .when_some(note, |dialog, note| dialog.child(div().child(note)))
-                .child(
-                    div()
-                        .text_sm()
-                        .child(i18n::interpolate("Installed version: {}", &[&INSTALLED])),
-                )
-                .footer(buttons)
+        window.open_dialog(cx, move |dialog, window, cx| {
+            ui::update_dialog::render(dialog, &state, &owner, window, cx)
         });
         cx.spawn_in(window, async move |_, cx| {
-            let result = cx
+            let (update, target) = cx
                 .background_spawn(async {
                     let update = check();
-                    let stage = match &update {
-                        Update::Available(tag) => {
-                            install::target(tag).map_or(Stage::Manual, Stage::Offer)
-                        }
-                        _ => Stage::Manual,
+                    let target = match &update {
+                        Update::Available(tag) => install::target(tag),
+                        _ => None,
                     };
-                    Dialog { update, stage }
+                    (update, target)
                 })
                 .await;
-            let _ = pending.update_in(cx, |state, window, _| {
-                *state = result;
-                window.refresh();
-            });
+            let metadata = match &update {
+                Update::Available(tag) => {
+                    Some((tag.clone(), target.as_ref().map(|t| t.asset.clone())))
+                }
+                _ => None,
+            };
+            if pending
+                .update_in(cx, |state, window, _| {
+                    state.update = update;
+                    state.stage = target.map_or(Stage::Manual, Stage::Offer);
+                    window.refresh();
+                })
+                .is_err()
+            {
+                return;
+            }
+            if let Some((tag, asset)) = metadata {
+                let release = cx
+                    .background_spawn(async move {
+                        notes::fetch(&tag, asset.as_deref()).unwrap_or_default()
+                    })
+                    .await;
+                let _ = pending.update_in(cx, |state, window, _| {
+                    state.release = Some(release);
+                    window.refresh();
+                });
+            }
         })
         .detach();
     }

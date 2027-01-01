@@ -1,7 +1,7 @@
 use super::*;
 use std::sync::{Arc, LazyLock};
 
-static LOGO: LazyLock<Arc<RenderImage>> = LazyLock::new(|| {
+pub(super) static LOGO: LazyLock<Arc<RenderImage>> = LazyLock::new(|| {
     SvgRenderer::new(Arc::new(()))
         .render_single_frame(include_bytes!("../../assets/Multi-Launcher.svg"), 0.1)
         .expect("valid application icon")

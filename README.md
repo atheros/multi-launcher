@@ -96,9 +96,9 @@ For personal overrides, add `.multi-launcher.local.json` to the project's `.giti
 
 ## Checking for updates
 
-Use **Help → Check for Updates** to check the latest public GitHub release. The app runs the system `curl` only when you ask. Choose **Open release page** to read the release notes or update manually.
+Use **Help → Check for Updates** to check the latest public GitHub release. The app runs the system `curl` only when you ask. When an update is available, review **What’s new** in the dialog or choose **Open release page** for the full notes and manual downloads.
 
-On supported release builds, choose **Download update**, then **Install and restart**. Finish Git operations, save any edits or commit drafts, stop scripts and close terminals first. The app verifies the download against the release’s SHA-256 checksum before installing. If it fails, check **Help → Show Logs**. Builds from source keep the manual update option.
+On supported release builds, finish Git operations, save any edits or commit drafts, stop scripts and close terminals first. Choose **Download update** to watch the transfer or cancel it. The dialog shows a percentage when GitHub provides the package size. When the download finishes, choose **Install and restart**. Closing the dialog discards the download. The app verifies the download against the release’s SHA-256 checksum before installing. If it fails, check **Help → Show Logs**. Builds from source keep the manual update option.
 
 The updater keeps your current installation type and location. Windows supports both the portable ZIP and the per-user installer. The macOS app and Linux AppImage need a writable parent folder. Debian packages use `pkexec` and `dpkg` and require administrator approval.
 

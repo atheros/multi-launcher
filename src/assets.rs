@@ -18,6 +18,7 @@ gpui_kit_assets::icon_assets!(
         GitMerge,
         Save,
         Columns2,
+        Download,
         Rows2
     ]
 );
@@ -75,6 +76,7 @@ mod tests {
             "save",
             "columns-2",
             "rows-2",
+            "download",
         ] {
             let path = format!("icons/{name}.svg");
             let svg = LauncherAssets.load(&path).unwrap().expect(&path);
