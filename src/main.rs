@@ -97,6 +97,7 @@ struct Launcher {
     script: Option<package::Task>,
     sessions: HashMap<Key, Session>,
     quit_dialog: Option<DialogId>,
+    installing_update: bool,
     quitting: bool,
     finished: std::collections::VecDeque<Key>,
     scanning: bool,
@@ -201,6 +202,7 @@ impl Launcher {
             script: None,
             sessions: HashMap::new(),
             quit_dialog: None,
+            installing_update: false,
             quitting: false,
             scanning: false,
             notice: String::new(),
@@ -714,11 +716,17 @@ impl Launcher {
         .detach();
     }
 
+    fn has_open_work(&self) -> bool {
+        self.terminals.live()
+            || self.sessions.values().any(|session| session.live)
+            || !self.explorer.unsaved().is_empty()
+    }
+
     fn can_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if !self.terminals.live()
-            && !self.sessions.values().any(|session| session.live)
-            && self.explorer.unsaved().is_empty()
-        {
+        if self.installing_update {
+            return false;
+        }
+        if !self.has_open_work() {
             return true;
         }
         if self.quit_dialog.is_none() && !self.quitting {

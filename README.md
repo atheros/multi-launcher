@@ -81,7 +81,11 @@ For personal overrides, add `.multi-launcher.local.json` to the project's `.giti
 
 ## Checking for updates
 
-Use **Help → Check for Updates** to check the latest public GitHub release. This runs the system `curl` on demand. If a newer version is available, choose **Open release page** to review and download it in your browser. The app does not check automatically or install updates.
+Use **Help → Check for Updates** to check the latest public GitHub release. The app runs the system `curl` only when you ask. Choose **Open release page** to read the release notes or update manually.
+
+On supported release builds, choose **Download update**, then **Install and restart**. Finish Git operations, save any edits or commit drafts, stop scripts and close terminals first. The app verifies the download against the release’s SHA-256 checksum before installing. If it fails, check **Help → Show Logs**. Builds from source keep the manual update option.
+
+The updater keeps your current installation type and location. Windows supports both the portable ZIP and the per-user installer. The macOS app and Linux AppImage need a writable parent folder. Debian packages use `pkexec` and `dpkg` and require administrator approval.
 
 The [release page](https://github.com/atheros/multi-launcher/releases) lists available downloads. Windows builds are unsigned and the Mac bundle is ad hoc signed. For AppImage, make the downloaded file executable and use a desktop with Vulkan, Fontconfig, Wayland and XKB runtime libraries.
 
