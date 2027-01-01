@@ -50,10 +50,10 @@ impl Launcher {
                                         return;
                                     };
                                     if !path.is_file() {
-                                        app.notice = i18n::interpolate(
+                                        app.notices.push(i18n::interpolate(
                                             "Add a profile to create {}",
                                             &[&file],
-                                        );
+                                        ));
                                         cx.notify();
                                         return;
                                     }
@@ -94,7 +94,7 @@ impl Launcher {
             match Files::read(&dir) {
                 Ok(files) => Some(files),
                 Err(e) => {
-                    self.notice = format!("{e:#}");
+                    self.notices.push(format!("{e:#}"));
                     cx.notify();
                     return;
                 }
@@ -117,7 +117,8 @@ impl Launcher {
             } else if action == "Edit" && local {
                 row = json!({"id":profile.id});
             } else {
-                self.notice = tr("No matching entry in this file").into();
+                self.notices
+                    .push(tr("No matching entry in this file").into());
                 cx.notify();
                 return;
             }

@@ -561,7 +561,6 @@ impl Launcher {
                         }
                     }
                     Refresh => {
-                        self.notice.clear();
                         self.select(path, cx);
                     }
                     _ => unreachable!(),
@@ -660,14 +659,14 @@ impl Launcher {
                 });
             }
             Err(err) => {
-                self.notice = format!(
+                self.notices.push(format!(
                     "{} · {err}",
                     if editor {
                         tr("Could not open editor. Check Settings.")
                     } else {
                         tr("Could not open terminal")
                     }
-                )
+                ));
             }
         }
     }

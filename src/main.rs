@@ -1,4 +1,5 @@
 mod assets;
+mod environment;
 mod explorer;
 use explorer::{Explorer, Mode};
 mod git;
@@ -46,6 +47,7 @@ struct Session {
     restart: bool,
     command: String,
     manager: &'static str,
+    executable: PathBuf,
 }
 
 fn run_failed(status: &str, success: Option<bool>) -> bool {
@@ -78,6 +80,7 @@ struct Launcher {
     find_generation: u64,
     log: std::collections::VecDeque<String>,
     workspace: Workspace,
+    resolver: std::sync::Arc<environment::Resolver>,
     projects: Vec<Project>,
     git: HashMap<PathBuf, Option<bool>>,
     repositories: HashMap<PathBuf, git_panel::Repository>,
@@ -101,7 +104,7 @@ struct Launcher {
     quitting: bool,
     finished: std::collections::VecDeque<Key>,
     scanning: bool,
-    notice: String,
+    notices: ui::Notices,
     generation: u64,
 }
 
@@ -183,6 +186,7 @@ impl Launcher {
             find_generation: 0,
             log: Default::default(),
             workspace,
+            resolver: Default::default(),
             tree,
             search,
             projects: vec![],
@@ -205,7 +209,7 @@ impl Launcher {
             installing_update: false,
             quitting: false,
             scanning: false,
-            notice: String::new(),
+            notices: Default::default(),
             generation: 0,
             finished: Default::default(),
         };
@@ -217,7 +221,8 @@ impl Launcher {
 
     fn save(&mut self) {
         if let Err(e) = self.workspace.save() {
-            self.notice = format!("{} · {e}", tr("Can't save workspace"));
+            self.notices
+                .push(format!("{} · {e}", tr("Can't save workspace")));
         }
     }
 
@@ -240,7 +245,7 @@ impl Launcher {
                         }
                         this.folders_changed(cx);
                     }
-                    Ok(Err(err)) => this.notice = err.to_string(),
+                    Ok(Err(err)) => this.notices.push(err.to_string()),
                     _ => {}
                 }
                 cx.notify();
@@ -262,7 +267,6 @@ impl Launcher {
         let version = self.generation;
         let roots = self.workspace.roots.clone();
         self.scanning = true;
-        self.notice.clear();
         cx.notify();
         cx.spawn(async move |this, cx| {
             let started = std::time::Instant::now();
@@ -311,7 +315,8 @@ impl Launcher {
                     app.git.clear();
                     app.github.clear();
                     if errors > 0 {
-                        app.notice = i18n::interpolate("Unreadable folders: {}", &[&errors]);
+                        app.notices
+                            .push(i18n::interpolate("Unreadable folders: {}", &[&errors]));
                     }
                     if let Some(selected) = app
                         .selected
@@ -429,9 +434,6 @@ impl Launcher {
     }
 
     fn select(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if self.notice.starts_with("package.json") {
-            self.notice.clear();
-        }
         if self.selected.as_ref() != Some(&path) {
             self.change_project(Some(path.clone()), cx);
             self.terminals.profiles = Default::default();
@@ -459,7 +461,7 @@ impl Launcher {
                 }
                 app.terminals.profiles = profiles;
                 let package = result.unwrap_or_else(|e| {
-                    app.notice = format!("package.json · {e}");
+                    app.notices.push(format!("package.json · {e}"));
                     Default::default()
                 });
                 app.scripts = package.tasks.clone();
@@ -559,14 +561,20 @@ impl Launcher {
         {
             return;
         }
-        self.notice.clear();
+        let resolver = self.resolver.clone();
+        let mode = self.workspace.package_resolution;
+        cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             let target = key.clone();
             let command = cx
                 .background_spawn(async move {
-                    let package = package::load(&target.0).ok()?;
-                    let (_, command) = package.tasks.into_iter().find(|s| s.0 == target.1)?;
-                    Some((package.manager, command))
+                    let package = package::load(&target.0)?;
+                    let Some((_, command)) = package.tasks.into_iter().find(|s| s.0 == target.1)
+                    else {
+                        return Ok::<_, anyhow::Error>(None);
+                    };
+                    let resolved = resolver.resolve(&target.0, package.manager, mode)?;
+                    Ok(Some((command, resolved)))
                 })
                 .await;
             let _ = this.update_in(cx, |app, win, cx| {
@@ -574,15 +582,23 @@ impl Launcher {
                 if app.quitting {
                     return;
                 }
-                if let Some((manager, cmd)) = command {
-                    app.launch(key, manager, cmd, win, cx);
-                    if app.quit_dialog.is_some() {
-                        win.refresh();
+                match command {
+                    Ok(Some((cmd, resolved))) => {
+                        app.launch(key, cmd, resolved, win, cx);
+                        if app.quit_dialog.is_some() {
+                            win.refresh();
+                        }
                     }
-                } else {
-                    app.notice =
-                        format!("{} · {} / {}", tr("Script missing"), key.0.display(), key.1);
-                    cx.notify();
+                    result => {
+                        let error = match result {
+                            Err(e) => format!("{} · {e:#}", tr("Launch failed")),
+                            _ => tr("Script missing").to_owned(),
+                        };
+                        let message = format!("{error} · {} / {}", key.0.display(), key.1);
+                        app.record(message.clone());
+                        app.notices.push(message);
+                        cx.notify();
+                    }
                 }
             });
         })
@@ -592,15 +608,15 @@ impl Launcher {
     fn launch(
         &mut self,
         key: Key,
-        manager: &'static str,
         command: String,
+        resolved: environment::Resolved,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (task, rx) = match runner::launch(&key, manager, window, cx) {
+        let (task, rx) = match runner::launch(&key, &resolved, window, cx) {
             Ok(pair) => pair,
             Err(e) => {
-                self.notice = e.to_string();
+                self.notices.push(e.to_string());
                 cx.notify();
                 return;
             }
@@ -621,7 +637,8 @@ impl Launcher {
                 unread_failure: false,
                 restart: false,
                 command,
-                manager,
+                manager: resolved.manager,
+                executable: resolved.executable,
             },
         );
         self.rebuild(cx);
@@ -653,11 +670,12 @@ impl Launcher {
                             true
                         }
                         Err(e) => {
-                            app.notice = format!("{} · {e}", tr("Launch failed"));
+                            let message = format!("{} · {e}", tr("Launch failed"));
                             session.live = false;
-                            session.status = app.notice.clone();
+                            session.status = message.clone();
                             session.unread_failure = true;
-                            app.record(app.notice.clone());
+                            app.record(message.clone());
+                            app.notices.push(message);
                             app.rebuild(cx);
                             app.update_quit(win, cx);
                             false
@@ -801,7 +819,8 @@ impl Launcher {
                 }
                 Err(e) => {
                     self.quitting = false;
-                    self.notice = format!("{} · {e}", tr("Couldn't stop process"));
+                    self.notices
+                        .push(format!("{} · {e}", tr("Couldn't stop process")));
                     session.restart = false;
                 }
             }

@@ -9,7 +9,22 @@ The perfect companion for local, multi-project, agentic development workflow.
 
 Use **Install dependencies** below the package scripts to run the manager's install command. The launcher checks each directory up to the repository root for `packageManager`, then package manager files such as lockfiles. It uses npm by default. Install npm, pnpm, Bun or the appropriate Yarn launcher (Classic or modern) on your PATH. Version selection for Yarn uses your existing launcher and project configuration.
 
-Both installs and runs honor `.nvmrc` when nvm is installed. On macOS and Linux the launcher uses `nvm.sh` from `NVM_DIR` or `~/.nvm`. On Windows it selects the highest installed numeric match under `NVM_HOME` for that process only. Install the requested Node version beforehand. Only run installs and scripts in projects you trust.
+### Finding package managers
+
+Choose **Settings → Environment → Package manager resolution** for all projects. This applies to script runs and dependency installs. Interactive terminals keep their own configuration.
+
+| Mode | How Multi-Launcher finds the executable |
+| --- | --- |
+| Automatic (default) | Honor the nearest `.nvmrc` when NVM is installed. Otherwise try the app's PATH, the NVM default, then the cached shell PATH. |
+| System PATH | Use the PATH inherited when the app started. |
+| Shell PATH | Read PATH from an interactive login shell on macOS and Linux, or PowerShell on Windows. The first lookup runs in the background and subsequent launches reuse it. |
+| NVM | Use the nearest `.nvmrc` in the project or a parent directory, or the default NVM version when there is no file. |
+
+On macOS and Linux the launcher loads `nvm.sh` from `NVM_DIR` or `~/.nvm` without starting a login shell. On Windows it selects the highest installed numeric match under `NVM_HOME` or uses the active `NVM_SYMLINK` for the default. Install the requested version beforehand. A failed version selection stops the launch. Automatic and NVM modes also include the standard `~/.cargo/bin` directory for Rust tools.
+
+**Refresh environment** clears the session caches and checks the selected project using the mode shown in Settings. It displays the source, Node version and executable path. Use it after changing a shell profile or NVM alias. Changes to `.nvmrc` are detected on the next launch. **Apply** or **Save** makes the mode active for future launches. Running processes keep their environment.
+
+Only run installs and scripts in projects you trust.
 
 ## Run from source
 

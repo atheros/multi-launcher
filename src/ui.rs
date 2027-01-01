@@ -1,5 +1,7 @@
 mod image_view;
 mod markdown;
+mod notices;
+pub(crate) use notices::Notices;
 mod profile_form;
 mod settings;
 mod setup;
@@ -863,7 +865,6 @@ impl Launcher {
                             Command::Refresh,
                         )
                         .on_click(cx.listener(|app, _, _, cx| {
-                            app.notice.clear();
                             if let Some(path) = app.selected.clone() {
                                 app.select(path, cx);
                             }
@@ -1095,14 +1096,28 @@ impl Launcher {
         let cmd = self.run_command(&key);
         let mut controls = bar()
             .child(icon("square-terminal", MUTED))
-            .child(text(cmd.clone()).flex_1().font_weight(FontWeight::MEDIUM))
-            .when_some(session, |el, s| {
-                el.child(muted(tr(&s.status).to_owned()).text_color(rgb(if live {
-                    RUN
-                } else {
-                    MUTED
-                })))
-            });
+            .child(
+                text(cmd.clone())
+                    .flex_1()
+                    .font_weight(FontWeight::MEDIUM)
+                    .id("run-command")
+                    .when_some(session, |el, s| {
+                        el.tooltip(project_tip(s.executable.display().to_string()))
+                    }),
+            )
+            .when(self.launching.contains(&key), |el| {
+                el.child(muted(tr("Starting")))
+            })
+            .when_some(
+                session.filter(|_| !self.launching.contains(&key)),
+                |el, s| {
+                    el.child(muted(tr(&s.status).to_owned()).text_color(rgb(if live {
+                        RUN
+                    } else {
+                        MUTED
+                    })))
+                },
+            );
         if live {
             if session.unwrap().console.is_some() {
                 for (action, glyph, color, command) in [
@@ -1613,7 +1628,9 @@ impl Launcher {
 impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(step) = self.setup {
-            return self.setup_view(step, cx);
+            return self
+                .setup_view(step, cx)
+                .children(self.notices.overlay(window, cx));
         }
         if window.is_window_active() && !window.has_active_dialog(cx) {
             self.mark_output_seen();
@@ -1650,22 +1667,14 @@ impl Render for Launcher {
             .when_some(self.menus.bar.clone(), |el, bar| {
                 el.child(div().h(px(32.)).flex_shrink_0().bg(rgb(HEADER)).child(bar))
             })
-            .when(!self.notice.is_empty(), |el| {
-                el.child(
-                    bar()
-                        .h(px(34.))
-                        .bg(rgb(HEADER))
-                        .child(icon("circle-alert", DIRTY))
-                        .child(label(self.notice.clone()).flex_1())
-                        .child(button("dismiss", "close", "", MUTED).on_click(cx.listener(
-                            |app, _, _, cx| {
-                                app.notice.clear();
-                                cx.notify();
-                            },
-                        ))),
-                )
-            })
-            .child(div().flex_1().min_h_0().child(workspace))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(workspace)
+                    .children(self.notices.overlay(window, cx)),
+            )
             .child(self.status_bar(cx))
     }
 }
