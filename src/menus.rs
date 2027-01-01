@@ -102,7 +102,11 @@ pub fn install(view: &Entity<Launcher>, window: &Window, cx: &mut App) {
                 if window.has_active_dialog(cx)
                     && !matches!(cmd, Quit | Hide | HideOthers | ShowAll | Minimize)
                 {
-                    if cmd == Close {
+                    if cmd == Close
+                        && owner
+                            .upgrade()
+                            .is_some_and(|app| !app.read(cx).installing_update)
+                    {
                         let _ = owner.update(cx, |app, _| app.quit_dialog = None);
                         window.close_dialog(cx);
                     }
