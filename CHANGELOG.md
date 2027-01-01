@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/atheros/multi-launcher/compare/v0.3.0...v0.4.0) (2027-01-01)
+
+
+### Features
+
+* configure launcher shortcuts with conflict warnings and resets ([221a320](https://github.com/atheros/multi-launcher/commit/221a32053334e87601705f638be2b34619ee00ee))
+* install GitHub release updates and restart on Windows, macOS an… ([9249f28](https://github.com/atheros/multi-launcher/commit/9249f288c1fabe0d2fb3889d187e6290a0ec3dde))
+* install GitHub release updates and restart on Windows, macOS and Linux ([a6c542f](https://github.com/atheros/multi-launcher/commit/a6c542f5a642a63220aec3c3731b2a1d3db22074))
+* show active shortcut hints on launcher controls and menus ([15fbfb1](https://github.com/atheros/multi-launcher/commit/15fbfb17f505090cb851df7824061f4e62172a0d))
+* switch Markdown modes with labeled pencil and eye icons ([3eb8cc0](https://github.com/atheros/multi-launcher/commit/3eb8cc02633deccf1dbbb1af489e9dbf5337fe98))
+
 ## [0.3.0](https://github.com/atheros/multi-launcher/compare/v0.2.0...v0.3.0) (2026-12-29)
 
 
