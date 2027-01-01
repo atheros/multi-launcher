@@ -288,7 +288,7 @@ impl Launcher {
                 .or_else(|| self.terminals.choices.first())
                 .cloned()
         }) else {
-            self.notice = tr("No shell available").into();
+            self.notices.push(tr("No shell available").into());
             cx.notify();
             return;
         };
@@ -324,7 +324,7 @@ impl Launcher {
         let (task, rx) = match spec.spawn(&path, window, cx) {
             Ok(pair) => pair,
             Err(e) => {
-                self.notice = e.to_string();
+                self.notices.push(e.to_string());
                 cx.notify();
                 return;
             }
@@ -462,7 +462,8 @@ impl Launcher {
                 match console.process.kill() {
                     Ok(()) => tab.status = "Closing".into(),
                     Err(e) => {
-                        self.notice = format!("{} · {e}", tr("Cannot close terminal"));
+                        self.notices
+                            .push(format!("{} · {e}", tr("Cannot close terminal")));
                         tab.closing = false;
                         tab.restart = false;
                         self.quitting = false;

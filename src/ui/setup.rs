@@ -214,6 +214,5 @@ impl Launcher {
                     .bg(rgb(PANEL))
                     .child(content.flex_shrink_0()),
             )
-            .children(self.notice_overlay(cx))
     }
 }

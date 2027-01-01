@@ -590,11 +590,10 @@ impl Launcher {
         else {
             return;
         };
-        self.notice.clear();
         let mut spec = match profile.plan(&path, default, action) {
             Ok(spec) => spec,
             Err(e) => {
-                self.notice = format!("{e:#}");
+                self.notices.push(format!("{e:#}"));
                 cx.notify();
                 return;
             }

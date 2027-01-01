@@ -1,5 +1,7 @@
 mod image_view;
 mod markdown;
+mod notices;
+pub(crate) use notices::Notices;
 mod profile_form;
 mod settings;
 mod setup;
@@ -260,49 +262,6 @@ fn copy_item(label: impl Into<SharedString>, value: String) -> PopupMenuItem {
 }
 
 impl Launcher {
-    fn notice_overlay(&self, cx: &mut Context<Self>) -> Option<Div> {
-        if self.notice.is_empty() {
-            return None;
-        }
-        Some(
-            row()
-                .absolute()
-                .right_3()
-                .bottom_3()
-                .w(px(480.))
-                .occlude()
-                .items_start()
-                .rounded_lg()
-                .shadow_md()
-                .border_1()
-                .border_color(rgb(EDGE))
-                .bg(rgb(HEADER))
-                .pl_3()
-                .pr_1()
-                .py_2()
-                .child(icon("circle-alert", DIRTY).mt(px(7.)))
-                .child(
-                    div()
-                        .id("notice-text")
-                        .flex_1()
-                        .min_w_0()
-                        .max_h(px(144.))
-                        .overflow_y_scroll()
-                        .py_1()
-                        .text_size(px(13.))
-                        .child(self.notice.clone()),
-                )
-                .child(
-                    icon_button("dismiss", "close", tr("Close"), MUTED).on_click(cx.listener(
-                        |app, _, _, cx| {
-                            app.notice.clear();
-                            cx.notify();
-                        },
-                    )),
-                ),
-        )
-    }
-
     fn status_bar(&self, cx: &mut Context<Self>) -> Div {
         let repos = self.projects.iter().filter(|p| p.repo == p.path).count();
         let running = self.sessions.values().filter(|s| s.live).count();
@@ -906,7 +865,6 @@ impl Launcher {
                             Command::Refresh,
                         )
                         .on_click(cx.listener(|app, _, _, cx| {
-                            app.notice.clear();
                             if let Some(path) = app.selected.clone() {
                                 app.select(path, cx);
                             }
@@ -1670,7 +1628,9 @@ impl Launcher {
 impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(step) = self.setup {
-            return self.setup_view(step, cx);
+            return self
+                .setup_view(step, cx)
+                .children(self.notices.overlay(window, cx));
         }
         if window.is_window_active() && !window.has_active_dialog(cx) {
             self.mark_output_seen();
@@ -1713,7 +1673,7 @@ impl Render for Launcher {
                     .flex_1()
                     .min_h_0()
                     .child(workspace)
-                    .children(self.notice_overlay(cx)),
+                    .children(self.notices.overlay(window, cx)),
             )
             .child(self.status_bar(cx))
     }
