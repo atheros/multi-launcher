@@ -685,7 +685,14 @@ impl Launcher {
             Run => {
                 self.script_view();
                 self.script = Some(key.1.clone());
-                self.start(key, window, cx);
+                if let Some(session) = self.sessions.get(&key).filter(|s| s.live) {
+                    if let Some(console) = &session.console {
+                        window.focus(&console.view.focus_handle(cx), cx);
+                    }
+                } else {
+                    self.start(key, window, cx);
+                }
+                cx.notify();
             }
             Restart => self.control(key, "Restart", cx),
             Stop => self.control(key, "Stop", cx),

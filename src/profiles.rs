@@ -7,7 +7,6 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
-    fs,
     path::{Path, PathBuf},
 };
 
@@ -45,17 +44,6 @@ pub struct Profile {
 pub struct Profiles {
     pub entries: Vec<Profile>,
     pub error: Option<String>,
-}
-pub fn read_file(path: &Path) -> Result<Option<String>> {
-    match path.symlink_metadata() {
-        Ok(m) => ensure!(
-            m.is_file() && m.len() <= 256 * 1024,
-            tr("Expected a regular configuration file up to 256 KiB")
-        ),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e.into()),
-    }
-    Ok(Some(fs::read_to_string(path)?))
 }
 pub fn parse(raw: &str) -> Result<Value> {
     let doc: Value = serde_json::from_str(raw)?;
@@ -102,7 +90,7 @@ pub fn merge(shared: &Value, local: &Value) -> Result<Vec<Profile>> {
         .collect()
 }
 pub fn document(dir: &Path, file: &str) -> Result<Value> {
-    read_file(&dir.join(file))?
+    crate::project_config::read_file(&dir.join(file))?
         .as_deref()
         .map(parse)
         .transpose()
@@ -381,6 +369,7 @@ fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::fs;
     #[test]
     fn isolated_subprojects_and_overrides() {
         let root = tempfile::tempdir().unwrap();

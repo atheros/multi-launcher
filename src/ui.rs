@@ -3,6 +3,8 @@ mod markdown;
 mod notices;
 pub(crate) use notices::Notices;
 mod profile_form;
+mod runner_dialog;
+pub(super) use runner_dialog::RunnerAction;
 mod settings;
 mod setup;
 mod shells;
@@ -578,6 +580,21 @@ impl Launcher {
                 .pr_1()
                 .rounded_md()
                 .when(selected, |s| s.bg(rgb(SELECT)))
+                .when(node.repo.is_some(), |row| {
+                    let target = path.to_owned();
+                    let owner = owner.clone();
+                    row.on_click(move |event, window, cx| {
+                        if event.click_count() == 2 {
+                            let _ = owner.update(cx, |app, cx| {
+                                app.select_project(
+                                    target.clone(),
+                                    Some((window.window_handle(), RunnerAction::Run)),
+                                    cx,
+                                );
+                            });
+                        }
+                    })
+                })
                 .child(line)
         })
         .context_menu(move |_, entry, menu, _, cx| {
@@ -591,6 +608,20 @@ impl Launcher {
             };
             let mut menu = menu;
             if node.repo.is_some() {
+                let owner = menu_owner.clone();
+                let target = path.clone();
+                menu = menu.item(PopupMenuItem::new(tr("Choose default runner…")).on_click(
+                    move |_, window, cx| {
+                        let _ = owner.update(cx, |app, cx| {
+                            app.select_project(
+                                target.clone(),
+                                Some((window.window_handle(), RunnerAction::Choose)),
+                                cx,
+                            );
+                            app.rebuild(cx);
+                        });
+                    },
+                ));
                 let stars = app.filter == Filter::All;
                 let (label, glyph) = if app.workspace.active.contains(&path) {
                     (

@@ -1,12 +1,9 @@
 //! Preserve fields outside the form, including partial local overrides.
 use crate::profiles::{self, LOCAL, Profile, SHARED};
 use crate::tr;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use serde_json::{Value, json};
-use std::{
-    io::Write,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 #[derive(Clone)]
 pub struct Files {
@@ -17,8 +14,8 @@ pub struct Files {
 impl Files {
     pub fn read(dir: &Path) -> Result<Self> {
         let raw = [
-            profiles::read_file(&dir.join(SHARED))?,
-            profiles::read_file(&dir.join(LOCAL))?,
+            crate::project_config::read_file(&dir.join(SHARED))?,
+            crate::project_config::read_file(&dir.join(LOCAL))?,
         ];
         let load = |ix: usize| {
             raw[ix]
@@ -56,27 +53,11 @@ impl Files {
             (None, None) => anyhow::bail!(tr("Profile no longer exists")),
         }
         let body = serde_json::to_string_pretty(&docs[ix])? + "\n";
-        ensure!(
-            body.len() <= 256 * 1024,
-            tr("Configuration exceeds 256 KiB")
-        );
         profiles::parse(&body)?;
         profiles::merge(&docs[0], &docs[1])?;
-        let mut temp = tempfile::NamedTempFile::new_in(&self.dir)?;
-        temp.write_all(body.as_bytes())?;
-        ensure!(
-            self.raw == Self::read(&self.dir)?.raw,
-            tr("Configuration changed. Reopen this form.")
-        );
-        if self.raw[ix].is_some() {
-            let perms = path.symlink_metadata()?.permissions();
-            ensure!(!perms.readonly(), tr("File is read-only"));
-            temp.as_file().set_permissions(perms)?;
-            temp.persist(path)?;
-        } else {
-            temp.persist_noclobber(path)?;
-        }
-        Ok(())
+        crate::project_config::write_file(&path, &body, self.raw[ix].is_some(), || {
+            Ok(self.raw == Self::read(&self.dir)?.raw)
+        })
     }
 }
 

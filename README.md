@@ -7,6 +7,8 @@ The perfect companion for local, multi-project, agentic development workflow.
 
 ## Package scripts
 
+Double-click a project to start its default script or focus its terminal if it’s already running. The first time, choose a script and select **Save & run**. Multi-Launcher stores the choice in that project’s `.multi-runner.json` as `{ "defaultRunner": "dev" }`. If the script disappears, you can choose another one. Right-click a project and select **Choose default runner…** to change the default without starting it.
+
 Use **Install dependencies** below the package scripts to run the manager's install command. The launcher checks each directory up to the repository root for `packageManager`, then package manager files such as lockfiles. It uses npm by default. Install npm, pnpm, Bun or the appropriate Yarn launcher (Classic or modern) on your PATH. Version selection for Yarn uses your existing launcher and project configuration.
 
 ### Finding package managers

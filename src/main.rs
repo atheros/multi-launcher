@@ -11,6 +11,7 @@ mod navigation;
 mod package;
 mod profile_edit;
 mod profiles;
+mod project_config;
 mod projects;
 mod runner;
 mod shortcuts;
@@ -434,6 +435,15 @@ impl Launcher {
     }
 
     fn select(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.select_project(path, None, cx);
+    }
+
+    fn select_project(
+        &mut self,
+        path: PathBuf,
+        runner: Option<(AnyWindowHandle, ui::RunnerAction)>,
+        cx: &mut Context<Self>,
+    ) {
         if self.selected.as_ref() != Some(&path) {
             self.change_project(Some(path.clone()), cx);
             self.terminals.profiles = Default::default();
@@ -450,10 +460,13 @@ impl Launcher {
         // Replacing the task cancels delivery from an earlier selection.
         self.scripts_task = Some(cx.spawn(async move |this, cx| {
             let dir = path.clone();
-            let (result, profiles) = cx
-                .background_spawn(
-                    async move { (package::load(&dir), profiles::Profiles::load(&dir)) },
-                )
+            let (result, profiles, config) = cx
+                .background_spawn(async move {
+                    let config = runner.map(|(handle, action)| {
+                        (handle, action, project_config::RunnerConfig::load(&dir))
+                    });
+                    (package::load(&dir), profiles::Profiles::load(&dir), config)
+                })
                 .await;
             let _ = this.update(cx, |app, cx| {
                 if app.selected.as_ref() != Some(&path) {
@@ -470,6 +483,25 @@ impl Launcher {
                 app.scripts_task = None;
                 cx.notify();
             });
+            if let Some((handle, action, config)) = config {
+                let _ = handle.update(cx, |_, window, cx| {
+                    let _ = this.update(cx, |app, cx| {
+                        if app.selected.as_ref() != Some(&path)
+                            || app.quitting
+                            || window.has_active_dialog(cx)
+                        {
+                            return;
+                        }
+                        match config {
+                            Ok(config) => app.project_runner(path, config, action, window, cx),
+                            Err(err) => app
+                                .notices
+                                .push(format!("{} · {err}", project_config::RUNNER_FILE)),
+                        }
+                        cx.notify();
+                    });
+                });
+            }
         }));
         cx.notify();
     }
