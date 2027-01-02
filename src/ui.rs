@@ -1,3 +1,4 @@
+pub(crate) mod exit_marker;
 mod image_view;
 mod markdown;
 mod notices;
@@ -1465,14 +1466,8 @@ impl Launcher {
                     })
                     .children(state.lines.iter().filter_map(|line| {
                         match line {
-                            git::Output::Exit(code) => {
-                                (!self.workspace.hide_exit_codes).then(|| {
-                                    div()
-                                        .text_center()
-                                        .text_color(rgb(if *code == 0 { GREEN } else { RED }))
-                                        .child(runner::exit_line(*code, 32))
-                                })
-                            }
+                            git::Output::Exit(code) => (!self.workspace.hide_exit_codes)
+                                .then(|| exit_marker::git(*code, cx)),
                             git::Output::Text(line) => Some(
                                 div()
                                     .text_color(rgb(if line.starts_with("$ ") {

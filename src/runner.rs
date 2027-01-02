@@ -76,23 +76,6 @@ pub fn spawn(
     Ok((task, rx))
 }
 
-pub fn exit_line(code: i32, width: usize) -> String {
-    let label = format!(" {} {code} ", crate::tr("Exit code"));
-    let gap = width.saturating_sub(label.chars().count());
-    format!(
-        "{}{}{}",
-        "─".repeat(gap / 2),
-        label,
-        "─".repeat(gap - gap / 2)
-    )
-}
-
-#[test]
-fn exit_marker_is_centered_even_in_narrow_terminals() {
-    assert_eq!(exit_line(1, 17), "── Exit code 1 ──");
-    assert_eq!(exit_line(0, 3), " Exit code 0 ");
-}
-
 impl Console {
     pub fn finish(&self, code: i32, cx: &mut App) {
         self.term.update(cx, |term, cx| {
@@ -101,12 +84,8 @@ impl Console {
                 .terminal_bounds
                 .num_columns()
                 .clamp(1, 1024);
-            let line = exit_line(code, width);
-            let color = if code == 0 { 32 } else { 31 };
-            term.write_output(
-                format!("\x1b[0m\r\n\x1b[1;{color}m{line}\x1b[0m\r\n").as_bytes(),
-                cx,
-            );
+            let marker = crate::ui::exit_marker::terminal(code, width);
+            term.write_output(marker.as_bytes(), cx);
         });
     }
     pub fn new<T: 'static>(
