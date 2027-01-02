@@ -3683,6 +3683,7 @@ dependencies = [
  "boltz-terminal",
  "dirs",
  "embed-resource",
+ "futures-lite",
  "gpui",
  "gpui-component",
  "gpui-kit-assets",

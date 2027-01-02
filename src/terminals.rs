@@ -347,15 +347,13 @@ impl Launcher {
         cx.notify();
         cx.spawn_in(window, async move |owner, cx| {
             let result = task.await;
-            let started = owner
+            let Some(completion) = owner
                 .update_in(cx, |app, win, cx| {
                     let active = app.active_tab() == Some(id);
-                    let Some(tab) = app.terminals.tabs.get_mut(&id) else {
-                        return false;
-                    };
+                    let tab = app.terminals.tabs.get_mut(&id)?;
                     match result {
                         Ok(builder) => {
-                            let console = Console::new(builder, cx);
+                            let (console, completion) = Console::new(builder, rx, cx);
                             let focus = console.view.focus_handle(cx);
                             tab.focus = Some(cx.on_focus(&focus, win, move |app, _, cx| {
                                 if let Some(path) = app.selected.clone()
@@ -376,19 +374,19 @@ impl Launcher {
                                 app.close_tab(id, restart, win, cx);
                             }
                             cx.notify();
-                            true
+                            Some(completion)
                         }
                         Err(e) => {
                             app.finish_tab(id, format!("{} · {e}", tr("Failed")), true, win, cx);
-                            false
+                            None
                         }
                     }
                 })
-                .unwrap_or(false);
-            if !started {
+                .unwrap_or(None)
+            else {
                 return;
-            }
-            let exit = rx.recv().await.ok().flatten();
+            };
+            let exit = completion.await;
             let code = exit.and_then(|v| v.code());
             let status =
                 code.map_or_else(|| "Closed".into(), |c| format!("{} {c}", tr("Exit code")));

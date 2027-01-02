@@ -676,15 +676,13 @@ impl Launcher {
         self.rebuild(cx);
         cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
-            let ok = this
+            let Some(completion) = this
                 .update_in(cx, |app, win, cx| {
                     let focus = app.key().as_ref() == Some(&key);
-                    let Some(session) = app.sessions.get_mut(&key) else {
-                        return false;
-                    };
+                    let session = app.sessions.get_mut(&key)?;
                     match result {
                         Ok(builder) => {
-                            let console = Console::new(builder, cx);
+                            let (console, completion) = Console::new(builder, rx, cx);
                             if focus && !win.has_active_dialog(cx) {
                                 win.focus(&console.view.focus_handle(cx), cx);
                             }
@@ -699,7 +697,7 @@ impl Launcher {
                                 app.control(key.clone(), "Kill", cx);
                             }
                             cx.notify();
-                            true
+                            Some(completion)
                         }
                         Err(e) => {
                             let message = format!("{} · {e}", tr("Launch failed"));
@@ -710,15 +708,15 @@ impl Launcher {
                             app.notices.push(message);
                             app.rebuild(cx);
                             app.update_quit(win, cx);
-                            false
+                            None
                         }
                     }
                 })
-                .unwrap_or(false);
-            if !ok {
+                .unwrap_or(None)
+            else {
                 return;
-            }
-            let status = rx.recv().await.ok().flatten();
+            };
+            let status = completion.await;
             let _ = this.update_in(cx, |app, win, cx| {
                 let Some(s) = app.sessions.get_mut(&key) else {
                     return;

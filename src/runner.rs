@@ -109,21 +109,35 @@ impl Console {
             );
         });
     }
-    pub fn new<T: 'static>(builder: TerminalBuilder, cx: &mut Context<T>) -> Self {
+    pub fn new<T: 'static>(
+        builder: TerminalBuilder,
+        rx: async_channel::Receiver<Option<ExitStatus>>,
+        cx: &mut Context<T>,
+    ) -> (Self, impl Future<Output = Option<ExitStatus>> + use<T>) {
         use gpui::AppContext;
         let term = cx.new(|cx| builder.subscribe(cx));
-        let process = Process::new(
-            term.read(cx)
-                .pid_getter()
-                .map(|p| p.fallback_pid().as_u32())
-                .unwrap_or(0),
-        );
+        let pid = term
+            .read(cx)
+            .pid_getter()
+            .map(|p| p.fallback_pid().as_u32())
+            .unwrap_or(0);
+        let process = Process::new(pid);
         let view = cx.new(|cx| TerminalView::new(term.clone(), cx));
-        Self {
-            term,
-            view,
-            process,
-        }
+        #[cfg(windows)]
+        let completion = async move { rx.recv().await.ok().flatten() };
+        #[cfg(unix)]
+        let completion = {
+            let executor = cx.background_executor().clone();
+            process.wait_for_exit(rx, move |d| executor.timer(d))
+        };
+        (
+            Self {
+                term,
+                view,
+                process,
+            },
+            completion,
+        )
     }
     pub fn stop(&self, cx: &mut App) {
         self.term.update(cx, |term, _| term.input(vec![3]));
@@ -143,22 +157,76 @@ fn command(
 }
 
 #[cfg(unix)]
+#[derive(Clone, Copy)]
 pub struct Process(u32);
 #[cfg(unix)]
 impl Process {
     fn new(pid: u32) -> Self {
         Self(pid)
     }
-    pub fn kill(&self) -> std::io::Result<()> {
-        // The PTY child starts a new session. Never signal our own group.
-        if self.0 > 1
-            && unsafe { libc::getpgid(self.0 as i32) } == self.0 as i32
-            && unsafe { libc::killpg(self.0 as i32, libc::SIGKILL) } == 0
-        {
-            Ok(())
-        } else {
-            Err(std::io::Error::last_os_error())
+
+    // The PTY reader owns waitpid. Observe its child without consuming the
+    // status, even if the child has exited but hasn't been reaped yet.
+    fn exited(&self) -> std::io::Result<bool> {
+        if self.0 <= 1 || self.0 > i32::MAX as u32 {
+            return Err(std::io::ErrorKind::InvalidInput.into());
         }
+        // WNOHANG may leave siginfo untouched when the child is still running.
+        let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+        let flags = libc::WEXITED | libc::WNOHANG | libc::WNOWAIT;
+        if unsafe { libc::waitid(libc::P_PID, self.0, &mut info, flags) } == -1 {
+            let err = std::io::Error::last_os_error();
+            // Already reaped, possibly with the PID reused outside the launcher.
+            if err.raw_os_error() == Some(libc::ECHILD) {
+                return Ok(true);
+            }
+            return Err(err);
+        }
+        Ok(unsafe { info.si_pid() } != 0)
+    }
+
+    async fn wait_for_exit<F: Future<Output = ()>>(
+        self,
+        rx: async_channel::Receiver<Option<ExitStatus>>,
+        timer: impl Fn(Duration) -> F,
+    ) -> Option<ExitStatus> {
+        // A PTY can disappear without sending completion. Give a queued
+        // terminal event time to deliver the actual status before falling back.
+        let fallback = async {
+            loop {
+                timer(Duration::from_secs(1)).await;
+                if self.exited().unwrap_or(false) {
+                    break;
+                }
+            }
+            timer(Duration::from_millis(250)).await;
+            None
+        };
+        futures_lite::future::or(async { rx.recv().await.ok().flatten() }, fallback).await
+    }
+
+    pub fn kill(&self) -> std::io::Result<()> {
+        if self.exited()? {
+            return Ok(());
+        }
+        // Only signal the PTY child's own process group.
+        let pid = self.0 as i32;
+        let group = unsafe { libc::getpgid(pid) };
+        if group != -1 {
+            if group != pid {
+                return Err(std::io::Error::other(
+                    "PTY child is not a process group leader",
+                ));
+            }
+            if unsafe { libc::killpg(pid, libc::SIGKILL) } == 0 {
+                return Ok(());
+            }
+        }
+        let err = std::io::Error::last_os_error();
+        if err.raw_os_error() == Some(libc::ESRCH) {
+            return Ok(());
+        }
+        Err(err)
     }
 }
 
@@ -286,4 +354,63 @@ fn package_tasks_use_the_resolved_executable_and_literal_arguments() {
     assert_eq!(args, ["run", name]);
     let install = Key(key.0, Task::Install);
     assert_eq!(command(&install, &resolved).unwrap().1, ["install"]);
+}
+
+#[cfg(all(test, unix))]
+mod process_tests {
+    use super::*;
+    use futures_lite::future::{block_on, poll_once, yield_now};
+    use std::{os::unix::process::CommandExt, pin::pin, process::Command, time::Instant};
+
+    #[test]
+    fn missing_completion_after_reaping_does_not_block_quit() {
+        let mut child = Command::new("true").spawn().unwrap();
+        let process = Process::new(child.id());
+        child.wait().unwrap();
+        let (_tx, rx) = async_channel::bounded(2);
+        process.kill().unwrap();
+        let mut wait = pin!(process.wait_for_exit(rx, |_| yield_now()));
+        assert_eq!(block_on(poll_once(&mut wait)), None);
+        assert_eq!(block_on(poll_once(&mut wait)), None);
+        assert_eq!(block_on(poll_once(&mut wait)), Some(None));
+    }
+
+    #[test]
+    fn detects_unreaped_exit_without_stealing_the_terminal_status() {
+        let mut child = Command::new("sh").args(["-c", "exit 7"]).spawn().unwrap();
+        let process = Process::new(child.id());
+        let start = Instant::now();
+        while !process.exited().unwrap() {
+            assert!(start.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        process.kill().unwrap();
+        let (tx, rx) = async_channel::bounded(2);
+        let mut wait = pin!(process.wait_for_exit(rx, |_| yield_now()));
+        assert_eq!(block_on(poll_once(&mut wait)), None);
+        assert_eq!(block_on(poll_once(&mut wait)), None);
+        // The PTY reaps the child and delivers its status during the grace period.
+        let status = child.wait().unwrap();
+        assert_eq!(status.code(), Some(7));
+        tx.try_send(Some(status)).unwrap();
+        assert_eq!(block_on(poll_once(&mut wait)), Some(Some(status)));
+    }
+
+    #[test]
+    fn live_process_group_needs_a_real_exit() {
+        let mut child = Command::new("sleep")
+            .arg("30")
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let process = Process::new(child.id());
+        let (_tx, rx) = async_channel::bounded(2);
+        let mut wait = pin!(process.wait_for_exit(rx, |_| yield_now()));
+        for _ in 0..4 {
+            assert_eq!(block_on(poll_once(&mut wait)), None);
+        }
+        process.kill().unwrap();
+        assert!(!child.wait().unwrap().success());
+        process.kill().unwrap();
+    }
 }
